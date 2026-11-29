@@ -124,7 +124,7 @@ class CostTests(unittest.TestCase):
                     }
                     else "flat",
                     "usd_per_unit": "0.01",
-                    "quantity": 2 if name == "two_workers" else 1,
+                    "quantity": 2 if name in {"two_workers", "nat_hours", "public_ipv4"} else 1,
                 }
                 for name in sorted(REQUIRED)
             ],
@@ -180,13 +180,14 @@ class CostTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 review(data)
 
-    def test_reject_zero_rate_and_understated_worker_count(self):
-        for field, value in (("usd_per_unit", 0), ("quantity", 1), ("unit", "flat")):
-            data = deepcopy(self.doc)
-            item = next(x for x in data["items"] if x["name"] == "two_workers")
-            item[field] = value
-            with self.subTest(field=field), self.assertRaises(ValueError):
-                review(data)
+    def test_reject_zero_rate_wrong_unit_and_understated_topology(self):
+        for name in ("two_workers", "nat_hours", "public_ipv4"):
+            for field, value in (("usd_per_unit", 0), ("quantity", 1), ("unit", "flat")):
+                data = deepcopy(self.doc)
+                item = next(x for x in data["items"] if x["name"] == name)
+                item[field] = value
+                with self.subTest(name=name, field=field), self.assertRaisesRegex(ValueError, name):
+                    review(data)
 
     def test_reject_naive_stale_or_future_quote(self):
         for value in ("2026-11-01T00:00:00Z", "2099-01-01T00:00:00Z", datetime.now().isoformat()):
@@ -235,16 +236,26 @@ class TerraformPlanTests(unittest.TestCase):
             "resource_changes": [
                 r("aws_vpc"),
                 *[r("aws_subnet") for _ in range(4)],
-                r("aws_nat_gateway"),
+                r("aws_eip"),
+                r("aws_eip"),
+                *[
+                    r(
+                        "aws_nat_gateway",
+                        {"connectivity_type": "public", "availability_mode": "zonal"},
+                    )
+                    for _ in range(2)
+                ],
                 r(
                     "aws_eks_cluster",
                     {
+                        "version": "1.37",
+                        "upgrade_policy": [{"support_type": "STANDARD"}],
                         "vpc_config": [
                             {
                                 "public_access_cidrs": ["203.0.113.9/32"],
                                 "endpoint_private_access": True,
                             }
-                        ]
+                        ],
                     },
                 ),
                 *[
@@ -270,6 +281,19 @@ class TerraformPlanTests(unittest.TestCase):
             ]
         }
         self.assertEqual(check(sample)["status"], "SHAPE_ONLY_NOT_AUTHORIZED_FOR_APPLY")
+        for kind in ("aws_nat_gateway", "aws_eip"):
+            undersized = deepcopy(sample)
+            changes = undersized["resource_changes"]
+            changes.pop(next(i for i, row in enumerate(changes) if row["type"] == kind))
+            with self.subTest(kind=kind), self.assertRaisesRegex(ValueError, f"{kind} count"):
+                check(undersized)
+        cluster = next(
+            row for row in sample["resource_changes"] if row["type"] == "aws_eks_cluster"
+        )
+        cluster["change"]["after"]["upgrade_policy"] = [{"support_type": "EXTENDED"}]
+        with self.assertRaisesRegex(ValueError, "standard support"):
+            check(sample)
+        cluster["change"]["after"]["upgrade_policy"] = [{"support_type": "STANDARD"}]
         sample["resource_changes"][5]["change"]["actions"] = ["delete", "create"]
         with self.assertRaisesRegex(ValueError, "CREATE-only"):
             check(sample)

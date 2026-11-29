@@ -14,6 +14,7 @@ from scripts.platform.validate_charts import validate
 
 ROOT = Path(__file__).resolve().parents[2]
 DIGEST = "sha256:" + "a" * 64  # Explicit offline fixture, never a release identity.
+KUBERNETES_VERSION = "1.37.1"
 
 
 def command(*args):
@@ -29,6 +30,19 @@ def main() -> None:
     output = ROOT / ".runtime/verification/cloud/helm" / uuid4().hex
     output.mkdir(parents=True, exist_ok=False)
     summaries = []
+    admission_version = "v" + KUBERNETES_VERSION.rsplit(".", 1)[0]
+    for filename_base in ("namespaces", "controller-namespaces"):
+        name = filename_base + ".yaml"
+        manifest = (ROOT / "infra/k8s/cloud" / name).read_text(encoding="utf-8")
+        namespaces = [row for row in yaml.safe_load_all(manifest) if row]
+        for namespace in namespaces:
+            labels = namespace["metadata"]["labels"]
+            require(
+                labels["pod-security.kubernetes.io/enforce-version"] == admission_version,
+                "Cloud Pod Security admission version differs from the Kubernetes target",
+            )
+        (output / name).write_text(manifest, encoding="utf-8")
+        summaries.append({"profile": filename_base, "objects": len(namespaces)})
     for name, namespace, chart, files in (
         ("demo-deps", "opsproof-demo", "opsproof-dependencies", ["values-demo-eks.yaml"]),
         ("control-deps", "opsproof-control", "opsproof-dependencies", ["values-control-eks.yaml"]),
@@ -58,6 +72,7 @@ def main() -> None:
             ]
         if name == "opsproof-edge":
             flags += ["--set", "albEnabled=true,albSecurityGroupId=sg-12345678"]
+        flags += ["--kube-version", KUBERNETES_VERSION]
         command("helm", "lint", path, *flags)
         rendered = command("helm", "template", name, path, "-n", namespace, *flags).stdout
         rows = [row for row in yaml.safe_load_all(rendered) if row]
@@ -97,6 +112,15 @@ def main() -> None:
                 for row in rows
                 if row["kind"] == "StatefulSet" and row["metadata"]["name"].endswith("-redis")
             )
+            redis_service = next(
+                row
+                for row in rows
+                if row["kind"] == "Service" and row["metadata"]["name"] == redis["metadata"]["name"]
+            )
+            require(
+                redis_service["spec"].get("publishNotReadyAddresses") is True,
+                "Redis needs its TLS service DNS name before probe readiness",
+            )
             pod = redis["spec"]["template"]["spec"]
             config = next(volume for volume in pod["volumes"] if volume["name"] == "redis-config")
             require(
@@ -124,7 +148,8 @@ def main() -> None:
     verify()
     for controller in loaded():
         values = ROOT / "infra/k8s/cloud/controllers" / (controller["name"] + ".yaml")
-        command("helm", "lint", str(filename(controller)), "--values", str(values))
+        flags = ["--values", str(values), "--kube-version", KUBERNETES_VERSION]
+        command("helm", "lint", str(filename(controller)), *flags)
         rendered = command(
             "helm",
             "template",
@@ -132,8 +157,7 @@ def main() -> None:
             str(filename(controller)),
             "--namespace",
             controller["namespace"],
-            "--values",
-            str(values),
+            *flags,
             "--include-crds",
         ).stdout
         rows = [row for row in yaml.safe_load_all(rendered) if row]
@@ -174,7 +198,11 @@ def main() -> None:
     validate([row for row in rows if row["kind"] not in {"ClusterRole", "ClusterRoleBinding"}])
     (output / "observability.yaml").write_text(yaml.safe_dump_all(rows), encoding="utf-8")
     summaries.append({"profile": "observability", "objects": len(rows)})
-    result = {"status": "RENDER_VALIDATED_NOT_RUNTIME_ACCEPTED", "profiles": summaries}
+    result = {
+        "status": "RENDER_VALIDATED_NOT_RUNTIME_ACCEPTED",
+        "kubernetes_version": KUBERNETES_VERSION,
+        "profiles": summaries,
+    }
     (output / "result.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2))
 

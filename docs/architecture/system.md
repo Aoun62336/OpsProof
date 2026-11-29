@@ -52,8 +52,8 @@ remain separate gates. Earlier failed evaluations are retained. See the
 Compose/local Kubernetes preserve the controlled demo and recovery profiles.
 Temporary EKS uses read-only observation, private operator access, TLS/authenticated
 queues, separate DB roles and managed control PostgreSQL. The isolated public
-edge cannot proxy the operator API. One NAT and single-replica demo/telemetry
-dependencies are deliberate limitations, not production HA claims.
+edge cannot proxy the operator API. Each private AZ has its own NAT gateway.
+Demo state and some telemetry components run with one replica.
 
 Source, locks and migrations belong in Git. Large tools/caches use user-local
 storage; active private output is ignored. Historical proof retains immutable

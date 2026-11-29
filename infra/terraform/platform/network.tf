@@ -1,4 +1,4 @@
-# One VPC, two AZs, private nodes, and exactly one NAT. NAT is an explicit single-AZ failure dependency.
+# Each private subnet uses the NAT gateway in its own Availability Zone.
 resource "aws_vpc" "main" {
   count                = var.enable_paid_resources ? 1 : 0
   cidr_block           = "10.72.0.0/16"
@@ -53,17 +53,19 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public[0].id
 }
 resource "aws_eip" "nat" {
-  count      = var.enable_paid_resources ? 1 : 0
+  count      = var.enable_paid_resources ? 2 : 0
   domain     = "vpc"
-  tags       = { Name = "${local.name}-nat-eip" }
+  tags       = { Name = "${local.name}-nat-eip-${count.index + 1}" }
   depends_on = [aws_internet_gateway.main]
 }
-resource "aws_nat_gateway" "single" {
-  count         = var.enable_paid_resources ? 1 : 0
-  subnet_id     = aws_subnet.public[0].id
-  allocation_id = aws_eip.nat[0].id
-  tags          = { Name = "${local.name}-nat-single-az" }
-  depends_on    = [aws_route_table_association.public]
+resource "aws_nat_gateway" "zone" {
+  count             = var.enable_paid_resources ? 2 : 0
+  availability_mode = "zonal"
+  connectivity_type = "public"
+  subnet_id         = aws_subnet.public[count.index].id
+  allocation_id     = aws_eip.nat[count.index].id
+  tags              = { Name = "${local.name}-nat-${count.index + 1}" }
+  depends_on        = [aws_route_table_association.public, aws_route.public_internet]
 }
 resource "aws_route_table" "private" {
   count  = var.enable_paid_resources ? 2 : 0
@@ -74,7 +76,7 @@ resource "aws_route" "private_egress" {
   count                  = var.enable_paid_resources ? 2 : 0
   route_table_id         = aws_route_table.private[count.index].id
   destination_cidr_block = "0.0.0.0/0"
-  nat_gateway_id         = aws_nat_gateway.single[0].id
+  nat_gateway_id         = aws_nat_gateway.zone[count.index].id
 }
 resource "aws_route_table_association" "private" {
   count          = var.enable_paid_resources ? 2 : 0

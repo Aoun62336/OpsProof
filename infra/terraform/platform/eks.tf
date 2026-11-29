@@ -8,6 +8,7 @@ resource "aws_eks_cluster" "platform" {
   name     = local.name
   role_arn = aws_iam_role.eks_control[0].arn
   version  = var.kubernetes_version
+  upgrade_policy { support_type = "STANDARD" }
   vpc_config {
     subnet_ids              = concat(aws_subnet.public[*].id, aws_subnet.private[*].id)
     endpoint_public_access  = true

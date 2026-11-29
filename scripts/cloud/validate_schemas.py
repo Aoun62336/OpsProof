@@ -12,18 +12,20 @@ from uuid import uuid4
 
 import yaml
 
+from scripts.cloud.validate_charts import KUBERNETES_VERSION
 from scripts.paths import ROOT, cache
 from scripts.security_tools import binary
 
 OPENAPI_URL = (
-    "https://raw.githubusercontent.com/kubernetes/kubernetes/v1.35.0/api/openapi-spec/swagger.json"
+    f"https://raw.githubusercontent.com/kubernetes/kubernetes/v{KUBERNETES_VERSION}"
+    "/api/openapi-spec/swagger.json"
 )
-SCHEMA_SHA256 = "483500149ee52ce5753d75f5639101d985bb4f5e902cc05b1ba7627465d62446"
+SCHEMA_SHA256 = "465276aedf437726de5a6ed23a41b86d78bb0d347edf251a755ae26a93cdd8a6"
 
 
 def crd_definition_schema():
     """Use the official versioned API schema absent from the default registry."""
-    path = cache("kubernetes", "v1.35.0", "swagger.json")
+    path = cache("kubernetes", f"v{KUBERNETES_VERSION}", "swagger.json")
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         with urlopen(OPENAPI_URL, timeout=60) as response:
@@ -77,6 +79,9 @@ def main():
         (p for p in renders.iterdir() if (p / "result.json").is_file()),
         key=lambda p: (p / "result.json").stat().st_mtime_ns,
     )
+    receipt = json.loads((source / "result.json").read_text(encoding="utf-8"))
+    if receipt.get("kubernetes_version") != KUBERNETES_VERSION:
+        raise ValueError(f"Run the cloud Helm validation for Kubernetes {KUBERNETES_VERSION} first")
     output = ROOT / ".runtime/verification/cloud/schemas" / uuid4().hex
     output.mkdir(parents=True)
     documents = [
@@ -116,7 +121,7 @@ def main():
         "-output",
         "json",
         "-kubernetes-version",
-        "1.35.0",
+        KUBERNETES_VERSION,
     ]
     groups = {}
     for document in documents:
@@ -144,6 +149,7 @@ def main():
         "source": source.relative_to(ROOT).as_posix(),
         "objects": len(documents),
         "custom_schemas": len(registry),
+        "kubernetes_version": KUBERNETES_VERSION,
         "cluster_access": False,
         "missing_schemas_ignored": False,
         "limits": "Structural schemas only; CEL/admission/runtime require live acceptance",

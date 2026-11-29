@@ -9,7 +9,7 @@ output "rds_master_secret_arn" { value = var.enable_paid_resources ? aws_db_inst
 output "alb_controller_role_arn" { value = var.enable_paid_resources ? aws_iam_role.alb_controller[0].arn : null }
 output "external_secrets_role_arn" { value = var.enable_paid_resources ? aws_iam_role.external_secrets[0].arn : null }
 output "rds_is_multi_az" { value = var.enable_paid_resources ? aws_db_instance.control[0].multi_az : null }
-output "nat_count" { value = length(aws_nat_gateway.single) }
+output "nat_count" { value = length(aws_nat_gateway.zone) }
 output "edge_alb_security_group_id" { value = var.enable_paid_resources ? aws_security_group.edge_alb[0].id : null }
 output "edge_vpc_link_security_group_id" { value = var.enable_paid_resources ? aws_security_group.edge_vpc_link[0].id : null }
 

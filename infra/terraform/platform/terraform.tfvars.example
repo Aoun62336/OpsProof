@@ -10,7 +10,7 @@ enable_paid_resources = false
 # gross_budget_usd = 40
 # operator_public_cidr = "ACTUAL_IP/32"
 # operator_role_arn = "ACTUAL_OPERATOR_ROLE_ARN"
-# kubernetes_version = "ACTUAL_SUPPORTED_STANDARD_VERSION"
+# kubernetes_version = "1.37" # Confirm standard support before deployment.
 # availability_zones = ["ACTUAL_REGION_AZ_1", "ACTUAL_REGION_AZ_2"]
 # alb_controller_policy_file = "ABSOLUTE_PATH_TO_REVIEWED_OFFICIAL_POLICY_JSON"
 

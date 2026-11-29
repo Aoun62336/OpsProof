@@ -28,9 +28,11 @@ Capture these facts privately; never substitute the native test fixtures.
 For the selected Kubernetes version, query `eks describe-addon-versions` for
 `eks-pod-identity-agent`, `vpc-cni`, `kube-proxy`, `coredns`,
 `aws-ebs-csi-driver`, and `metrics-server`. Inspect `describe-addon-configuration`
-for each selected exact build. Check AL2023/x86_64 compatibility. Version 1.35
-is the locally validated schema target; regional availability remains an AWS
-preflight, not a fact established by Terraform mock tests.
+for each selected exact build. Check AL2023/x86_64 compatibility. Kubernetes 1.37 is
+the deployment target. Confirm standard support and the six exact addon builds
+through the AWS preflight. The Helm and schema checks cover Kubernetes 1.37.1.
+Validate controller startup, GitOps sync, and Redis Streams scaling during runtime
+acceptance. KEDA 2.21 lists upstream tests through Kubernetes 1.36.
 
 ## Cost
 
@@ -42,7 +44,8 @@ and Cost Explorer can lag; assign an owner and teardown timer before creation.
 Copy `docs/cloud/cost-input.example.json` into `.runtime/cloud/private/`.
 Populate all 17 categories with current Mumbai/account pricing and measured or
 conservative usage. Hourly quantities must include exactly two worker nodes,
-one EKS cluster, one NAT, one ALB and one Multi-AZ RDS instance. RDS Multi-AZ
+one EKS cluster, two NAT gateways and their two public IPv4 addresses, one
+ALB and one Multi-AZ RDS instance. RDS Multi-AZ
 pricing must already include its standby. Quote storage in hourly equivalents
 or explicitly bounded flat allowances; include root disks, telemetry PVCs,
 snapshots/backups, NAT data, cross-AZ transfer, public IPv4, Secrets Manager,
@@ -67,9 +70,10 @@ Reprice immediately before the owner approves the actual saved plans.
 
 ## Reviewed boundaries
 
-Two private workers across two AZs and Multi-AZ RDS improve resilience, but one
-NAT is a deliberate single-AZ egress dependency. EBS-backed demo databases,
-Redis and the bounded monitoring services are single-replica demonstrations.
+Two private workers across two AZs use their own zone's NAT gateway. This keeps
+internet egress available to the surviving zone if the other zone loses its gateway.
+Multi-AZ RDS improves control database resilience. EBS-backed demo databases, Redis
+and the bounded monitoring services are single-replica demonstrations.
 The internal ALB's connection to the static edge is private HTTP; public API
 Gateway access has managed HTTPS. This is not end-to-end TLS or a claim of
 production high availability. The standard VPC CNI policy mode also has a Pod
