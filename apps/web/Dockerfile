@@ -13,7 +13,7 @@ USER root
 # Use an officially listed HTTPS mirror; Alpine package signatures remain required.
 RUN sed -i 's|https://dl-cdn.alpinelinux.org/alpine|https://mirrors.edge.kernel.org/alpine|g' /etc/apk/repositories \
     && apk upgrade --no-cache \
-    && apk add --no-cache 'libxml2>=2.13.9-r3'
+    && apk add --no-cache 'libxml2>=2.13.9-r5'
 COPY --from=build --chown=101:101 /app/dist /usr/share/nginx/html
 COPY --chown=101:101 nginx.conf /etc/nginx/nginx.conf
 USER 101:101
