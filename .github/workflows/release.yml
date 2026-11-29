@@ -69,7 +69,7 @@ jobs:
       TRIVY_DETECTION_PRIORITY: comprehensive
       TRIVY_LIST_ALL_PKGS: 'true'
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         include:
           - name: demo
