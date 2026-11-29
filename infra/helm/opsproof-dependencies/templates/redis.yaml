@@ -5,6 +5,10 @@ metadata:
   labels: {app.kubernetes.io/name: opsproof-redis, app.kubernetes.io/instance: {{ .Release.Name }}}
 spec:
   clusterIP: None
+  {{- if .Values.redis.security.enabled }}
+  # TLS probes use this Service DNS name before the Redis pod is Ready.
+  publishNotReadyAddresses: true
+  {{- end }}
   selector: {app.kubernetes.io/name: opsproof-redis, app.kubernetes.io/instance: {{ .Release.Name }}}
   ports:
     - {name: redis, port: 6379, targetPort: redis}

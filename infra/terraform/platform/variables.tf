@@ -63,8 +63,8 @@ variable "kubernetes_version" {
   type    = string
   default = ""
   validation {
-    condition     = var.kubernetes_version == "" || can(regex("^1\\.[0-9]{2}$", var.kubernetes_version))
-    error_message = "Select a currently supported EKS standard-support version."
+    condition     = var.kubernetes_version == "" || var.kubernetes_version == "1.37"
+    error_message = "The temporary cloud profile targets Kubernetes 1.37."
   }
 }
 variable "availability_zones" {

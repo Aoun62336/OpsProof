@@ -45,7 +45,7 @@ Set these values from your account, not the offline fixtures:
 ```powershell
 $account = 'ACTUAL_12_DIGIT_ACCOUNT'
 $operatorRole = 'ACTUAL_IAM_OPERATOR_ROLE_ARN'
-$kubernetes = 'ACTUAL_STANDARD_SUPPORT_VERSION'
+$kubernetes = '1.37'
 $postgres = 'ACTUAL_ORDERABLE_18_MINOR'
 $identity = aws sts get-caller-identity --output json | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0 -or $identity.Account -ne $account) { throw 'Wrong or unavailable account' }
@@ -71,15 +71,16 @@ MultiAZCapable is true, free EC2 quota covers this deployment, and account EKS,
 RDS, NAT/EIP, ALB/VPC Link and storage limits have room. Query each service's
 quotas in Service Quotas rather than assuming the EC2 check covers them all.
 Verify AL2023/x86_64, six addon compatibility/configuration schemas and standard
-EKS support. The offline schema target was 1.35; any different version requires
-rerender/schema review. The actual PostgreSQL minor must be locally compatible.
+EKS support for 1.37. The cloud chart and schema validators target 1.37.1.
+The actual PostgreSQL minor must be locally compatible.
 
 Confirm your current public IPv4 `/32` independently and use only that address
 for operator access. Recheck it if your ISP/VPN changes. Confirm GHCR access and
 all five final release digests. Get fresh Mumbai prices/credit terms in the
 console, fill `cost-input.example.json` privately and run the cost review in
 [identity and cost](identity-and-cost.md). Set a teardown timer and review the
-single-NAT and single-replica limitations. Stop if any fact is unavailable.
+two zonal NAT charges, the two associated public IPv4 addresses, and
+the remaining single-replica workload limitations. Stop if any fact is unavailable.
 
 ## 3. Freeze and publish the reviewed release
 
@@ -195,8 +196,8 @@ public HTTPS marker/health and rejected write/operator paths. Redact secrets,
 account identifiers, cookies, addresses and private endpoints before sharing.
 Screenshots complement machine evidence; they do not replace denial probes.
 
-Record exact resource identities before deletion, including controller-created
-ALB/EBS resources. Destroy public-edge first, remove ALB/workload/PVC resources
+Record exact resource identities before deletion, including both NAT gateways,
+both public IPv4 allocations, and controller-created ALB/EBS resources. Destroy public-edge first, remove ALB/workload/PVC resources
 while their controllers are alive, then platform, owned credentials, and the
 versioned backend last. Save a reviewed destroy plan per root with its original
 private var/backend/state files; owner-apply that exact plan. Do not blindly

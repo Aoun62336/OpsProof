@@ -83,20 +83,20 @@ def review(record: dict) -> dict:
             raise ValueError("Only hour or flat cost units supported")
         rate = amount(item.get("usd_per_unit"))
         count = amount(item.get("quantity"))
-        if (
-            item["name"] in {"eks", "two_workers", "nat_hours", "alb_hours", "rds_multi_az"}
-            and rate * count <= 0
-        ):
-            raise ValueError("Known billable resources cannot have zero rates or counts")
         expected_count = {
             "eks": 1,
             "two_workers": 2,
-            "nat_hours": 1,
+            "nat_hours": 2,
+            "public_ipv4": 2,
             "alb_hours": 1,
             "rds_multi_az": 1,
         }.get(item["name"])
-        if expected_count is not None and (item["unit"] != "hour" or count != expected_count):
-            raise ValueError("Core hourly quantities must match the approved topology")
+        if expected_count is not None and (
+            item["unit"] != "hour" or count != expected_count or rate <= 0
+        ):
+            raise ValueError(
+                f"{item['name']} requires {expected_count} hourly units at a positive rate"
+            )
         total += rate * count * (hours if item["unit"] == "hour" else 1)
     estimated = total + contingency
     return {

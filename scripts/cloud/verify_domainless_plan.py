@@ -46,7 +46,8 @@ ALLOWED = frozenset(
 EXACT = {
     "aws_vpc": 1,
     "aws_subnet": 4,
-    "aws_nat_gateway": 1,
+    "aws_eip": 2,
+    "aws_nat_gateway": 2,
     "aws_eks_cluster": 1,
     "aws_eks_node_group": 2,
     "aws_db_instance": 1,
@@ -72,7 +73,10 @@ def check(plan: dict) -> dict:
         counts[kind] += 1
         after = item.get("change", {}).get("after") or {}
         if kind == "aws_nat_gateway":
-            if after.get("connectivity_type") not in (None, "public"):
+            if (after.get("availability_mode"), after.get("connectivity_type")) != (
+                "zonal",
+                "public",
+            ):
                 raise ValueError("NAT must be reviewed public zonal NAT")
         if kind == "aws_eks_node_group":
             sc = after.get("scaling_config") or []
@@ -90,6 +94,10 @@ def check(plan: dict) -> dict:
             if after.get("instance_class") != "db.t4g.small":
                 raise ValueError("Unapproved RDS size")
         if kind == "aws_eks_cluster":
+            if after.get("version") != "1.37" or after.get("upgrade_policy") != [
+                {"support_type": "STANDARD"}
+            ]:
+                raise ValueError("EKS must use Kubernetes 1.37 and standard support")
             vcs = after.get("vpc_config") or []
             if len(vcs) != 1:
                 raise ValueError("Unexpected EKS network configuration")

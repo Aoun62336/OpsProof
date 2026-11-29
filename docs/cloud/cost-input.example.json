@@ -11,7 +11,7 @@
   "items": [
     {"name": "eks", "unit": "hour", "usd_per_unit": null, "quantity": 1},
     {"name": "two_workers", "unit": "hour", "usd_per_unit": null, "quantity": 2},
-    {"name": "nat_hours", "unit": "hour", "usd_per_unit": null, "quantity": 1},
+    {"name": "nat_hours", "unit": "hour", "usd_per_unit": null, "quantity": 2},
     {"name": "nat_gb", "unit": "flat", "usd_per_unit": null, "quantity": null},
     {"name": "alb_hours", "unit": "hour", "usd_per_unit": null, "quantity": 1},
     {"name": "alb_lcu", "unit": "flat", "usd_per_unit": null, "quantity": null},
@@ -19,7 +19,7 @@
     {"name": "rds_multi_az", "unit": "hour", "usd_per_unit": null, "quantity": 1},
     {"name": "rds_storage", "unit": "hour", "usd_per_unit": null, "quantity": null},
     {"name": "ebs_root_and_pvcs", "unit": "hour", "usd_per_unit": null, "quantity": null},
-    {"name": "public_ipv4", "unit": "hour", "usd_per_unit": null, "quantity": 1},
+    {"name": "public_ipv4", "unit": "hour", "usd_per_unit": null, "quantity": 2},
     {"name": "secrets_manager", "unit": "flat", "usd_per_unit": null, "quantity": null},
     {"name": "cloudwatch", "unit": "flat", "usd_per_unit": null, "quantity": null},
     {"name": "s3_backend", "unit": "flat", "usd_per_unit": null, "quantity": null},

@@ -61,17 +61,22 @@ def audit(root: Path) -> dict:
         ),
     )
     require(
-        "exactly one NAT Gateway in controlled scope",
-        'resource "aws_nat_gateway" "single"' in sources["network"]
-        and "count = var.enable_paid_resources ? 1 : 0" in sources["network"],
+        "one public NAT Gateway per availability zone",
+        (
+            'resource "aws_nat_gateway" "zone" { count = var.enable_paid_resources ? 2 : 0 '
+            'availability_mode = "zonal" connectivity_type = "public" '
+            "subnet_id = aws_subnet.public[count.index].id"
+        )
+        in sources["network"],
     )
     require(
         "private subnets cannot automatically receive public IPs",
         sources["network"].count("map_public_ip_on_launch = false") == 2,
     )
     require(
-        "each private AZ has NAT egress route",
-        'resource "aws_route" "private_egress"' in sources["network"],
+        "each private AZ routes to its own NAT Gateway",
+        'resource "aws_route" "private_egress"' in sources["network"]
+        and "nat_gateway_id = aws_nat_gateway.zone[count.index].id" in sources["network"],
     )
     require(
         "node groups must use private subnets",

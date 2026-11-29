@@ -1,5 +1,16 @@
 # Every test uses a mocked AWS provider. No AWS endpoint or credentials are used.
 mock_provider "aws" {
+  mock_resource "aws_iam_role" {
+    defaults = { arn = "arn:aws:iam::123456789012:role/mock-service-role" }
+  }
+  mock_resource "aws_iam_policy" {
+    defaults = { arn = "arn:aws:iam::123456789012:policy/mock-controller-policy" }
+  }
+  mock_resource "aws_db_instance" {
+    defaults = {
+      master_user_secret = [{ secret_arn = "arn:aws:secretsmanager:ap-south-1:123456789012:secret:mock-rds-master" }]
+    }
+  }
   mock_data "aws_caller_identity" {
     defaults = { account_id = "123456789012" }
   }
@@ -9,7 +20,7 @@ run "disabled_graph" {
   command = plan
   variables { availability_zones = [] }
   assert {
-    condition     = length(aws_vpc.main) == 0 && length(aws_eks_cluster.platform) == 0 && length(aws_db_instance.control) == 0
+    condition     = length(aws_vpc.main) == 0 && length(aws_eks_cluster.platform) == 0 && length(aws_db_instance.control) == 0 && length(aws_nat_gateway.zone) == 0 && length(aws_eip.nat) == 0
     error_message = "Default configuration must create no paid infrastructure."
   }
 }
@@ -20,7 +31,7 @@ variables {
   operator_role_arn          = "arn:aws:iam::123456789012:role/opsproof-test-operator"
   operator_public_cidr       = "203.0.113.5/32"
   availability_zones         = ["ap-south-1a", "ap-south-1b"]
-  kubernetes_version         = "1.35"
+  kubernetes_version         = "1.37"
   postgres_engine_version    = "18.6"
   maximum_approved_hours     = 2
   gross_budget_usd           = 15
@@ -36,11 +47,31 @@ variables {
   }
 }
 run "enabled_topology" {
-  command = plan
+  # Apply only to the mocked provider so independently generated resource IDs can be compared.
+  command = apply
   variables { enable_paid_resources = true }
   assert {
-    condition     = length(aws_eks_node_group.zone) == 2 && length(aws_nat_gateway.single) == 1
-    error_message = "Require exactly two AZ-specific worker groups and one NAT."
+    condition     = length(aws_eks_node_group.zone) == 2 && length(aws_nat_gateway.zone) == 2 && length(aws_eip.nat) == 2
+    error_message = "Require two AZ-specific worker groups, gateways and public IPv4 addresses."
+  }
+  assert {
+    condition = alltrue([
+      for i, gateway in aws_nat_gateway.zone :
+      gateway.availability_mode == "zonal" &&
+      gateway.connectivity_type == "public" &&
+      gateway.subnet_id == aws_subnet.public[i].id &&
+      gateway.allocation_id == aws_eip.nat[i].id &&
+      aws_subnet.public[i].availability_zone == aws_subnet.private[i].availability_zone &&
+      aws_route_table_association.private[i].subnet_id == aws_subnet.private[i].id &&
+      aws_route_table_association.private[i].route_table_id == aws_route.private_egress[i].route_table_id &&
+      aws_route.private_egress[i].nat_gateway_id == gateway.id &&
+      aws_eks_node_group.zone[i].subnet_ids == toset([aws_subnet.private[i].id])
+    ]) && aws_nat_gateway.zone[0].id != aws_nat_gateway.zone[1].id
+    error_message = "Each worker subnet must route through its own AZ's public NAT."
+  }
+  assert {
+    condition     = aws_eks_cluster.platform[0].version == "1.37" && aws_eks_cluster.platform[0].upgrade_policy[0].support_type == "STANDARD"
+    error_message = "EKS must use Kubernetes 1.37 with standard support."
   }
   assert {
     condition     = alltrue([for subnet in aws_subnet.private : !subnet.map_public_ip_on_launch]) && alltrue([for subnet in aws_subnet.public : !subnet.map_public_ip_on_launch])
