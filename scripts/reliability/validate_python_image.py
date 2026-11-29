@@ -211,7 +211,10 @@ def main():
         else:
             raise RuntimeError("Disposable PostgreSQL did not become ready")
         shared = ["--network", "container:" + pg, "--cpus", "0.5"]
-        container(
+        # Native Linux bind mounts preserve ownership. With all capabilities
+        # dropped, even UID 0 cannot traverse another user's 0700 directory.
+        tls_owner = private.stat()
+        redis = container(
             [
                 *shared,
                 "--memory",
@@ -219,7 +222,7 @@ def main():
                 "--cap-drop",
                 "ALL",
                 "--user",
-                "0",
+                f"{tls_owner.st_uid}:{tls_owner.st_gid}" if os.name == "posix" else "0",
                 "--mount",
                 f"type=bind,source={private},target=/tls-source,readonly",
                 "-e",
@@ -236,6 +239,29 @@ def main():
                 '--requirepass "$REDIS_PASSWORD"',
             ],
         )
+        for _ in range(40):
+            ping = subprocess.run(
+                [
+                    "docker",
+                    "exec",
+                    redis,
+                    "sh",
+                    "-ec",
+                    'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli --tls '
+                    "--cacert /tls-source/server.crt -h 127.0.0.1 ping",
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            if ping.returncode == 0 and ping.stdout.strip() == "PONG":
+                break
+            if execute(["docker", "inspect", "--format", "{{.State.Running}}", redis]) != "true":
+                raise RuntimeError("Disposable Redis exited before authenticated TLS PING")
+            time.sleep(0.5)
+        else:
+            raise RuntimeError("Disposable Redis did not return authenticated TLS PONG")
         application = [
             *shared,
             "--memory",
@@ -281,7 +307,9 @@ def main():
         if "IMAGE_TEST_STAGE" not in application:
             application += ["-e", "IMAGE_TEST_STAGE"]
         container(
-            [*application, "--entrypoint", "python"], image=image, command=["-u", "-c", probe]
+            [*application, "--entrypoint", "python"],
+            image=image,
+            command=["-u", "-c", probe],
         )
         env["IMAGE_TEST_STAGE"] = "probe"
         if "IMAGE_TEST_STAGE" not in application:

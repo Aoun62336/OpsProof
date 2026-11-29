@@ -173,6 +173,8 @@ jobs:
           cache: 'false'
       - name: Secured Grafana complete inventory and source-fix policy
         if: matrix.name == 'grafana'
+        env:
+          OPSPROOF_COMPARISON_TOKEN: ${{ github.token }}
         run: |
           uv run --project apps/control-plane --locked python -m scripts.platform.scan_telemetry --only-grafana --grafana-image "$IMAGE" --output .runtime/verification/grafana-security
       - name: Retain Grafana runtime and complete security evidence

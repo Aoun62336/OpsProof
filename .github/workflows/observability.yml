@@ -73,9 +73,12 @@ jobs:
         with:
           version: v0.76.2
           cache: 'false'
+      - name: Build Grafana for verification
+        run: docker build --pull --tag opsproof-grafana:verification observability/grafana
       - name: Scan components including OS-owned Go binaries and unfixed vulnerabilities
+        env:
+          OPSPROOF_COMPARISON_TOKEN: ${{ github.token }}
         run: |
-          docker build --pull --tag opsproof-grafana:verification observability/grafana
           image_id="$(docker image inspect opsproof-grafana:verification --format '{{.Id}}')"
           uv run --project apps/control-plane --locked python -m scripts.platform.scan_telemetry --grafana-image "$image_id" --output .runtime/verification/observability-security
       - name: Retain unfiltered reports, SBOMs, fixed-source proofs and gate outcomes

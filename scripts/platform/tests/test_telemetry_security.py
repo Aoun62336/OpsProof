@@ -1,9 +1,31 @@
 from copy import deepcopy
+from io import BytesIO
 
 import pytest
 
 from scripts.platform import telemetry_security as policy
 from scripts.platform.scan_telemetry import SCRATCH_COLLECTOR, require_inventory
+
+
+@pytest.mark.parametrize("token", [None, "example-token"])
+def test_comparison_authentication(monkeypatch, token):
+    monkeypatch.delenv("OPSPROOF_COMPARISON_TOKEN", raising=False)
+    if token:
+        monkeypatch.setenv("OPSPROOF_COMPARISON_TOKEN", token)
+
+    def capture(request, timeout):
+        assert request.full_url.startswith("https://api.github.com/repos/grafana/tempo/compare/")
+        assert request.get_header("Authorization") == ("Bearer " + token if token else None)
+        assert "Authorization" not in request.headers
+        return BytesIO(
+            b'{"status":"ahead","base_commit":{"sha":"a"},"merge_base_commit":'
+            b'{"sha":"a"},"behind_by":0,"commits":[{"sha":"b"}]}'
+        )
+
+    monkeypatch.setattr(policy, "urlopen", capture)
+    receipt = policy.upstream_comparison(next(iter(policy.FIXES.values())))
+    assert receipt["head"] == "b"
+    assert "example-token" not in str(receipt)
 
 
 @pytest.mark.parametrize("family", [None, "none", "unknown", ""])
