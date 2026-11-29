@@ -8,6 +8,7 @@ New images, revisions, CVEs or failed ancestry checks receive no resolution.
 import argparse
 import hashlib
 import json
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -29,6 +30,8 @@ FIXES = {
 def upstream_comparison(fix):
     url = "https://api.github.com/repos/grafana/tempo/compare/" + fix + "..." + REVISION
     request = Request(url, headers={"User-Agent": "OpsProof-upstream-fix-verification"})
+    if token := os.environ.get("OPSPROOF_COMPARISON_TOKEN"):
+        request.add_unredirected_header("Authorization", "Bearer " + token)
     with urlopen(request, timeout=20) as response:
         raw = response.read(5_000_001)
     if len(raw) > 5_000_000:
