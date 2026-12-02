@@ -34,14 +34,14 @@ resource "aws_db_instance" "control" {
   engine                      = "postgres"
   parameter_group_name        = aws_db_parameter_group.control[0].name
   engine_version              = var.postgres_engine_version
-  instance_class              = "db.t4g.small"
+  instance_class              = "db.t4g.micro"
   db_name                     = "opsproof"
   username                    = "opsproof_admin"
   manage_master_user_password = true
   allocated_storage           = 20
   storage_type                = "gp3"
   storage_encrypted           = true
-  multi_az                    = true
+  multi_az                    = false
   publicly_accessible         = false
   db_subnet_group_name        = aws_db_subnet_group.control[0].name
   vpc_security_group_ids      = [aws_security_group.control_database[0].id]

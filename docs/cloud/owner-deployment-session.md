@@ -55,7 +55,7 @@ aws ec2 describe-instance-type-offerings --location-type availability-zone --fil
 aws service-quotas get-service-quota --service-code ec2 --quota-code L-1216C47A --output json
 aws eks describe-cluster-versions --output json
 aws rds describe-db-engine-versions --engine postgres --engine-version $postgres --output json
-aws rds describe-orderable-db-instance-options --engine postgres --engine-version $postgres --db-instance-class db.t4g.small --vpc --output json
+aws rds describe-orderable-db-instance-options --engine postgres --engine-version $postgres --db-instance-class db.t4g.micro --vpc --output json
 $addons = 'eks-pod-identity-agent','vpc-cni','kube-proxy','coredns','aws-ebs-csi-driver','metrics-server'
 foreach ($addon in $addons) {
   aws eks describe-addon-versions --addon-name $addon --kubernetes-version $kubernetes --output json
@@ -67,7 +67,7 @@ aws eks describe-addon-configuration --addon-name ACTUAL_ADDON --addon-version A
 
 Check command exit codes and save successful JSON outputs privately with UTC
 capture times. Verify two chosen AZs offer the exact worker type and RDS option,
-MultiAZCapable is true, free EC2 quota covers this deployment, and account EKS,
+the Free plan permits Single-AZ gp3 for the selected class and engine, free EC2 quota covers this deployment, and account EKS,
 RDS, NAT/EIP, ALB/VPC Link and storage limits have room. Query each service's
 quotas in Service Quotas rather than assuming the EC2 check covers them all.
 Verify AL2023/x86_64, six addon compatibility/configuration schemas and standard

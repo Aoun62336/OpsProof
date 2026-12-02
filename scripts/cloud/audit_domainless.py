@@ -96,8 +96,8 @@ def audit(root: Path) -> dict:
         'enableNetworkPolicy = "true"' in sources["eks"],
     )
     require(
-        "RDS must be Multi-AZ and not internet-exposed",
-        "multi_az = true" in sources["rds"] and "publicly_accessible = false" in sources["rds"],
+        "RDS must be Single-AZ and not internet-exposed",
+        "multi_az = false" in sources["rds"] and "publicly_accessible = false" in sources["rds"],
     )
     require(
         "RDS password must not be stored in Terraform",
