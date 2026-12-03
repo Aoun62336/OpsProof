@@ -37,7 +37,7 @@ and migrations, then UI routing. Controller health is not progressive-delivery p
 ## Temporary cloud profile
 
 Cloud controller charts and checksums are pinned under `infra/k8s/cloud/`.
-`scripts.cloud.render_gitops` consumes the verified five-image release manifest
+`scripts.cloud.render_gitops` consumes the verified six-image release manifest
 and renders six workload Applications at its exact source SHA. Initial sync is
 manual and ordered. Reconciliation may be enabled only after bootstrap checks;
 automatic pruning stays off. The cloud profile uses Deployments/HPA/KEDA, not an

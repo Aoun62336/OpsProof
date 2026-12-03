@@ -119,7 +119,7 @@ class CostTests(unittest.TestCase):
                         "two_workers",
                         "nat_hours",
                         "alb_hours",
-                        "rds_multi_az",
+                        "rds_single_az",
                         "public_ipv4",
                     }
                     else "flat",
@@ -272,9 +272,9 @@ class TerraformPlanTests(unittest.TestCase):
                     "aws_db_instance",
                     {
                         "publicly_accessible": False,
-                        "multi_az": True,
+                        "multi_az": False,
                         "manage_master_user_password": True,
-                        "instance_class": "db.t4g.small",
+                        "instance_class": "db.t4g.micro",
                     },
                 ),
                 r("aws_iam_role_policy_attachment"),

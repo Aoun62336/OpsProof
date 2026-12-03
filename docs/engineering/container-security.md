@@ -1,9 +1,9 @@
 # Container security and release gate
 
-Verified locally on 21 November 2026. All four final images passed complete
-vulnerability scans with zero CRITICAL, HIGH, MEDIUM, LOW or UNKNOWN findings.
-This is a dated result, not a guarantee against future vulnerabilities. Hosted
-CI, image publication and cloud acceptance remain separate owner gates.
+The 21 November 2026 local scans found zero vulnerabilities in the four
+application images tested at the time. See the
+[December release review](#december-3-release-review) for the newer scan of the
+published image digests and the rendered cloud configuration.
 
 ## Python runtime remediation
 
@@ -61,7 +61,7 @@ These local identities are not evidence of registry publication or attestation.
 ## nginx remediation
 
 The earlier nginx scan found CVE-2026-86144 in libxml2 2.13.9-r2. Both nginx
-Dockerfiles require at least 2.13.9-r3 and refresh signed Alpine packages through
+Dockerfiles now require at least 2.13.9-r5 and refresh signed Alpine packages through
 [Alpine's officially listed HTTPS kernel.org mirror](https://mirrors.alpinelinux.org/).
 The final web and edge images were rebuilt, smoke-tested and rescanned with zero
 findings. Their application source and approved UI palette were not changed.
@@ -93,14 +93,13 @@ does not authorize deployment or replace hosted release verification.
 
 ## Telemetry artifact remediation
 
-The observability image lock contains five public digest-pinned runtime images.
-Prometheus 3.16.0, Alertmanager 0.35.0 and Tempo 3.1.1 use public QuenchWorks
-source-built images; their keyless signatures were checked against the
-`quenchworks/images` GitHub workflow identity and GitHub OIDC issuer. Loki 3.7.10
-and Collector 0.165.0 use upstream images. No registry login or paid account is
-needed to pull these inputs.
+The observability image lock contains four public digest-pinned runtime images.
+Prometheus 3.16.0 and Alertmanager 0.35.0 use QuenchWorks source-built images;
+their keyless signatures were checked against the `quenchworks/images` workflow
+identity and GitHub OIDC issuer. Loki 3.7.10 and Collector 0.165.0 use upstream
+images. These inputs can be pulled anonymously.
 
-Grafana 13.3.1 is built by `observability/grafana/Dockerfile`. It copies the pinned
+Grafana is built by `observability/grafana/Dockerfile`. It copies the pinned
 publisher's patched server, web assets and exactly the three configured datasource
 plugins onto the same supported Wolfi OS base as the applications. The source
 vendor OS was rejected because Trivy has no advisory feed for it. The final
@@ -131,10 +130,81 @@ reports retain any lower-severity findings and the two source-proven fixed
 mappings. Private current evidence is under
 `<external-root>/private/verification/observability-20261121/`.
 
-The existing owner-approved release now produces five artifacts, including
-Grafana, with SBOMs and requested attestations. Cloud telemetry requires the
-published Grafana digest from that exact-run manifest. Local source tags are
-checked against the Docker context hash and actual image ID; they are not
-presented as published registry digests. Publication and cloud acceptance remain
-owner-run gates. The weekly observability workflow scans fresh advisory data;
-Docker input updates remain part of the monthly dependency-review process.
+The owner-approved release builds six artifacts, including Grafana and Tempo,
+and creates SBOMs and attestations. Cloud telemetry takes both digests from
+that exact-run manifest. Local source tags are checked against the Docker
+context hash and actual image ID. The weekly observability workflow scans new
+advisory data. Publication and cloud acceptance remain owner-run gates.
+
+## December 3 release review
+
+Trivy 0.76.2 used the advisory database updated at 07:07 UTC on December 3.
+The npm and both Python lockfiles had zero reported vulnerabilities. The
+image scan checked the immutable GHCR digests deployed in the temporary AWS
+environment. These findings affect reuse of those artifacts for a future
+deployment.
+
+| Published artifacts | Current findings at the release threshold |
+| --- | --- |
+| Web and edge | BusyBox and OpenSSL. Seven HIGH package/advisory rows per image. The signed Alpine index offers BusyBox `1.37.0-r32` and OpenSSL libraries `3.5.10-r0`. |
+| Demo and control | OpenSSL. Four HIGH rows per image. The signed Wolfi index offers patched libraries `4.0.4-r0`. |
+| Grafana | OpenSSL and OpenFGA, plus the two existing raw Tempo findings with exact upstream source-fix checks. OpenFGA requires `1.23.0` or later. |
+
+Fresh nginx builds picked up the Alpine fixes through their existing package
+upgrade. The Wolfi base pins the OpenSSL packages in its package selection.
+The Python and Grafana builds now install both OpenSSL libraries at a minimum
+of `4.0.4-r0` from the signed Wolfi repository. Grafana also uses the pinned
+CleanStart 13.3.2 build. The inspected Linux amd64 binary embeds OpenFGA
+`1.23.0`. The five rebuilt artifacts passed the local vulnerability gate.
+Grafana retained two raw Tempo entries, and the gate verified the same two
+upstream fixes for the new artifact. Full container integration and hosted
+release checks are tracked separately.
+
+The hosted telemetry gate also scanned the separately pinned Tempo 3.1.1
+backend. It reported HIGH `GHSA-vf52-ppm4-c35w` for both
+`go.opentelemetry.io/collector/config/configgrpc` and `confighttp`.
+The current pin and the newer publisher rebuild both embed version
+`0.153.0` of those modules. The [upstream advisory](https://github.com/advisories/GHSA-vf52-ppm4-c35w)
+identifies `1.71.0` as the fixed version.
+
+The [Tempo Dockerfile](../../observability/tempo/Dockerfile) builds the stable
+[v3.1.1 source](https://github.com/grafana/tempo/tree/9db7df79d2af105a90d96484e6403e1fda0d011e)
+from a SHA-256-verified archive. The [patch](../../observability/tempo/dependencies.patch)
+pins the coordinated OpenTelemetry upgrade. The added module checksums live
+in `observability/tempo/go.sum`. The patch also includes Grafana's upstream
+receiver API adaptations from [#8219](https://github.com/grafana/tempo/pull/8219).
+It also updates `go-jose/v4` to `4.1.9` for
+[CVE-2026-116587](https://github.com/advisories/GHSA-mgcc-cww5-fp2q).
+The Dockerfile checks the corrected dependencies in the resulting binary and
+ships the upstream license with the non-root distroless runtime. The same
+source, patch and Dockerfile are the inputs for rebuilding the artifact:
+
+```sh
+docker build --pull --tag opsproof-tempo:verification observability/tempo
+```
+
+For routine updates, review the latest stable source and compare its module
+versions against the advisory. Retire the backport when a supported upstream
+stable image contains the fixes and passes both the strict scan and monitoring
+integration. Keep this build recipe and the matching source and notices
+available for any distributed backport image.
+
+Source scanning found 12 LOW findings and one MEDIUM finding. Helm rendering
+with explicit temporary-EKS values succeeded for the application, telemetry,
+and all five controller charts. A separate scan of those rendered manifests
+reported five CRITICAL and seven HIGH results across the Argo Rollouts,
+AWS Load Balancer Controller, External Secrets, and KEDA profiles.
+External Secrets sets non-root execution, drops all capabilities, and uses
+`RuntimeDefault` seccomp at the container level. Its certificate controller
+can patch two named validating webhooks. The remaining controller permissions
+require a review against their actual deployment responsibilities before
+another AWS run.
+
+The operator web build includes `third-party-licenses.txt` with the bundled
+license notices, including all three OFL font families. The static Pages
+artifact uses system fonts and reviewed screenshots. Before republishing the
+repackaged Grafana image, verify and document the exact distributor notices
+and available corresponding source for its server and bundled plugins.
+
+[OpenFGA advisory](https://github.com/openfga/openfga/security/advisories/GHSA-637h-v79h-mvqf)
+and [Grafana upstream licensing](https://github.com/grafana/grafana/blob/main/LICENSING.md).

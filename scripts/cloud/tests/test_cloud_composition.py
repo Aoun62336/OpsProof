@@ -9,6 +9,7 @@ from scripts.cloud.generate_runtime_secrets import build as credentials
 from scripts.cloud.render_controller_permissions import build as controller_permissions
 from scripts.cloud.render_gitops import render as gitops
 from scripts.cloud.render_network_policies import build as network
+from scripts.cloud.verify_release_manifest import NAMES
 from scripts.platform.observability import ROOT
 from scripts.platform.observability import render as telemetry
 
@@ -20,7 +21,7 @@ def release():
         "workflow_run_id": 123,
         "images": {
             role: f"ghcr.io/example/opsproof/opsproof-{role}@sha256:{str(i) * 64}"
-            for i, role in enumerate(("demo", "control", "web", "edge", "grafana"))
+            for i, role in enumerate(NAMES)
         },
     }
 
@@ -123,6 +124,7 @@ def test_existing_telemetry_renders_with_cloud_storage_and_pinned_images():
     images = {
         **json.loads((ROOT / "observability/images.lock.json").read_text(encoding="utf-8")),
         "grafana": release()["images"]["grafana"],
+        "tempo": release()["images"]["tempo"],
     }
     rows = telemetry(images, storage_class="opsproof-ebs-gp3", cloud_profile=True)["items"]
     assert len([row for row in rows if row["kind"] == "Deployment"]) == 6
@@ -137,6 +139,7 @@ def test_cloud_scrapes_each_api_replica_and_omits_unconfigured_canary():
     images = {
         **json.loads((ROOT / "observability/images.lock.json").read_text(encoding="utf-8")),
         "grafana": release()["images"]["grafana"],
+        "tempo": release()["images"]["tempo"],
     }
     rows = telemetry(images, storage_class="opsproof-ebs-gp3", cloud_profile=True)["items"]
     config = next(

@@ -104,7 +104,10 @@ LOOKUPS = {
     ),
     "s3_bucket": ("s3api", "head-bucket", "--bucket", "404", None),
 }
-ERROR_CODE = re.compile(r"^An error occurred \(([A-Za-z0-9_.-]+)\) when calling ", re.MULTILINE)
+ERROR_CODE = re.compile(
+    r"^(?:aws: \[ERROR\]: )?An error occurred \(([A-Za-z0-9_.-]+)\) when calling ",
+    re.MULTILINE,
+)
 PREFIXES = {
     "nat_gateway": "nat",
     "volume": "vol",

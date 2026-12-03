@@ -55,7 +55,7 @@ aws ec2 describe-instance-type-offerings --location-type availability-zone --fil
 aws service-quotas get-service-quota --service-code ec2 --quota-code L-1216C47A --output json
 aws eks describe-cluster-versions --output json
 aws rds describe-db-engine-versions --engine postgres --engine-version $postgres --output json
-aws rds describe-orderable-db-instance-options --engine postgres --engine-version $postgres --db-instance-class db.t4g.small --vpc --output json
+aws rds describe-orderable-db-instance-options --engine postgres --engine-version $postgres --db-instance-class db.t4g.micro --vpc --output json
 $addons = 'eks-pod-identity-agent','vpc-cni','kube-proxy','coredns','aws-ebs-csi-driver','metrics-server'
 foreach ($addon in $addons) {
   aws eks describe-addon-versions --addon-name $addon --kubernetes-version $kubernetes --output json
@@ -67,7 +67,7 @@ aws eks describe-addon-configuration --addon-name ACTUAL_ADDON --addon-version A
 
 Check command exit codes and save successful JSON outputs privately with UTC
 capture times. Verify two chosen AZs offer the exact worker type and RDS option,
-MultiAZCapable is true, free EC2 quota covers this deployment, and account EKS,
+the Free plan permits Single-AZ gp3 for the selected class and engine, free EC2 quota covers this deployment, and account EKS,
 RDS, NAT/EIP, ALB/VPC Link and storage limits have room. Query each service's
 quotas in Service Quotas rather than assuming the EC2 check covers them all.
 Verify AL2023/x86_64, six addon compatibility/configuration schemas and standard
@@ -76,7 +76,7 @@ The actual PostgreSQL minor must be locally compatible.
 
 Confirm your current public IPv4 `/32` independently and use only that address
 for operator access. Recheck it if your ISP/VPN changes. Confirm GHCR access and
-all five final release digests. Get fresh Mumbai prices/credit terms in the
+all six final release digests. Get fresh Mumbai prices/credit terms in the
 console, fill `cost-input.example.json` privately and run the cost review in
 [identity and cost](identity-and-cost.md). Set a teardown timer and review the
 two zonal NAT charges, the two associated public IPv4 addresses, and
@@ -85,8 +85,8 @@ the remaining single-replica workload limitations. Stop if any fact is unavailab
 ## 3. Freeze and publish the reviewed release
 
 Follow [release](release.md): protected main, successful hosted CI, manually
-approved five-image GHCR workflow, pullable immutable digests, SBOMs and actual
-attestation verification for all five. Retain one exact-run manifest at
+approved six-image GHCR workflow, pullable immutable digests, SBOMs and actual
+attestation verification for all six. Retain one exact-run manifest at
 `.runtime/cloud/release-manifest.json`. A local image hash is not a registry
 release digest. Configure the protected release/Pages environment reviewers
 before using them. Public evidence publication is optional and separately

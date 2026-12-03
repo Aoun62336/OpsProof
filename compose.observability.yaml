@@ -123,7 +123,9 @@ services:
     restart: unless-stopped
 
   tempo:
-    image: ghcr.io/quenchworks/images/tempo@sha256:eba09e226f8ac6874bed9237832e1b3b35ea5083a2d981741e5b18aa306a88cf
+    build: ./observability/tempo
+    image: opsproof-tempo:local
+    pull_policy: build
     user: "10001:10001"
     read_only: true
     cap_drop: [ALL]

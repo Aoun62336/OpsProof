@@ -14,7 +14,14 @@ from uuid import uuid4
 from scripts.platform.preflight import GIB, ROOT, memory_available
 from scripts.reliability.local_environment import source_identity, utc, write_json
 
-APPS = {"demo": "demo-workload", "control": "control-plane", "web": "web", "edge": "edge-proof"}
+APPS = {
+    "demo": "demo-workload",
+    "control": "control-plane",
+    "web": "web",
+    "edge": "edge-proof",
+}
+
+TELEMETRY_CONTEXTS = {name: ROOT / "observability" / name for name in ("grafana", "tempo")}
 
 
 def context_hash(directory):
@@ -22,6 +29,8 @@ def context_hash(directory):
     for name in (
         "Dockerfile",
         ".dockerignore",
+        "dependencies.patch",
+        "go.sum",
         "pyproject.toml",
         "uv.lock",
         "package.json",
@@ -60,7 +69,7 @@ def main():
     records = {}
     started = time.monotonic()
     contexts = {component: ROOT / "apps" / folder for component, folder in APPS.items()}
-    contexts["grafana"] = ROOT / "observability/grafana"
+    contexts.update(TELEMETRY_CONTEXTS)
     for component, directory in contexts.items():
         identity = context_hash(directory)
         tag = "opsproof-" + component + ":src-" + identity[:16]

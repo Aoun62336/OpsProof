@@ -81,7 +81,7 @@ def eventually(check, description, seconds=75):
     raise RuntimeError("Timed out: " + description)
 
 
-def verify(output, fixture_image, grafana_image):
+def verify(output, fixture_image, grafana_image, tempo_image):
     if memory_available() < 2 * GIB:
         raise RuntimeError("Host free memory below the existing 2 GiB Docker-test gate")
     if not re.fullmatch(r"sha256:[a-f0-9]{64}", fixture_image):
@@ -89,7 +89,9 @@ def verify(output, fixture_image, grafana_image):
     output.mkdir(parents=True, exist_ok=False)
     if not re.fullmatch(r"sha256:[a-f0-9]{64}", grafana_image):
         raise ValueError("An exact locally built Grafana image ID is required")
-    images = runtime_images(grafana_image)
+    if not re.fullmatch(r"sha256:[a-f0-9]{64}", tempo_image):
+        raise ValueError("An exact locally built Tempo image ID is required")
+    images = runtime_images(grafana_image=grafana_image, tempo_image=tempo_image)
     owner = "opsproof-monitoring-test-" + uuid4().hex[:12]
     names, volumes, endpoints = {}, [], {}
     record = {"passed": False, "images": images, "fixture_image": fixture_image}
@@ -520,8 +522,9 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--fixture-image", required=True)
     parser.add_argument("--grafana-image", required=True)
+    parser.add_argument("--tempo-image", required=True)
     args = parser.parse_args()
-    verify(args.output.resolve(), args.fixture_image, args.grafana_image)
+    verify(args.output.resolve(), args.fixture_image, args.grafana_image, args.tempo_image)
 
 
 if __name__ == "__main__":

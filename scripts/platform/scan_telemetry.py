@@ -40,11 +40,22 @@ def require_inventory(report, image=None):
         raise RuntimeError("Missing OS package inventory")
 
 
-def scan(output: Path, trivy: str, grafana_image: str, *, only_grafana=False):
+def scan(
+    output: Path,
+    trivy: str,
+    grafana_image: str,
+    *,
+    tempo_image=None,
+    only_grafana=False,
+):
     output.mkdir(parents=True, exist_ok=False)
-    images = runtime_images(grafana_image)
-    if only_grafana:
-        images = {"grafana": grafana_image}
+    if not only_grafana and tempo_image is None:
+        raise ValueError("The locally built Tempo image is required for a full scan")
+    images = (
+        {"grafana": grafana_image}
+        if only_grafana
+        else runtime_images(grafana_image=grafana_image, tempo_image=tempo_image)
+    )
     outcomes = {}
     (output / "result.json").write_text(json.dumps({"passed": False, "images": outcomes}))
     for name, image in images.items():
@@ -53,7 +64,7 @@ def scan(output: Path, trivy: str, grafana_image: str, *, only_grafana=False):
             trivy,
             "image",
             "--image-src",
-            "docker" if name == "grafana" else "remote",
+            "docker" if name in ("grafana", "tempo") else "remote",
             "--scanners",
             "vuln",
             "--detection-priority",
@@ -140,9 +151,16 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--trivy", default="trivy")
     parser.add_argument("--grafana-image", required=True)
+    parser.add_argument("--tempo-image")
     parser.add_argument("--only-grafana", action="store_true")
     args = parser.parse_args()
-    scan(args.output.resolve(), args.trivy, args.grafana_image, only_grafana=args.only_grafana)
+    scan(
+        args.output.resolve(),
+        args.trivy,
+        args.grafana_image,
+        tempo_image=args.tempo_image,
+        only_grafana=args.only_grafana,
+    )
 
 
 if __name__ == "__main__":

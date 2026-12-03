@@ -70,3 +70,53 @@ test("private cloud profile preserves palette, auth and read-only cards at five 
   expect(errors).toEqual([]);
   // This is an explicitly synthetic local observation, never AWS screenshot proof.
 });
+
+test("workspace sign out is reachable at desktop and mobile viewport heights", async ({ page }) => {
+  test.skip(process.env.OPSPROOF_E2E_CLOUD_PROFILE !== "true", "Requires owned SQL/API fixture runner");
+  test.setTimeout(120_000);
+
+  for (const { width, height, scroll } of [
+    { width: 1440, height: 800, scroll: false },
+    { width: 1280, height: 650, scroll: true },
+    { width: 768, height: 800, scroll: false },
+    { width: 390, height: 700, scroll: false },
+    { width: 320, height: 480, scroll: true },
+  ]) {
+    await test.step(`${width} x ${height}`, async () => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/workloads");
+      await page.getByLabel("Operator access key").fill(process.env.OPSPROOF_E2E_OPERATOR_KEY!);
+      await page.getByRole("button", { name: "Enter workspace" }).click();
+      await expect(page.getByRole("heading", { name: "Workloads", exact: true })).toBeVisible();
+      const mobile = width <= 900;
+      const navigation = mobile
+        ? page.getByRole("dialog", { name: "Workspace navigation" })
+        : page.getByRole("complementary", { name: "Workspace sidebar" });
+
+      if (mobile) {
+        const trigger = page.getByRole("button", { name: "Open navigation" });
+        await trigger.click();
+        await expect(navigation.getByRole("button", { name: "Close navigation" })).toBeFocused();
+        await page.keyboard.press("Escape");
+        await expect(navigation).not.toBeVisible();
+        await expect(trigger).toBeFocused();
+        await page.keyboard.press("Enter");
+      }
+
+      const signOut = navigation.getByRole("button", { name: "Sign out", exact: true });
+      if (scroll) {
+        await navigation.getByRole("link", { name: "Workloads", exact: true }).hover();
+        await page.mouse.wheel(0, 600);
+        await expect.poll(() => navigation.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+      }
+
+      await expect(signOut).toBeInViewport({ ratio: 0.99 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await signOut.press("Enter");
+      await expect(page.getByRole("button", { name: "Enter workspace" })).toBeVisible();
+      expect((await page.request.get("/api/v1/kubernetes/workloads")).status()).toBe(401);
+      await page.reload();
+      await expect(page.getByRole("button", { name: "Enter workspace" })).toBeVisible();
+    });
+  }
+});

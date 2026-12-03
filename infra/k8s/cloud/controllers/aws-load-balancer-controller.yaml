@@ -3,6 +3,8 @@ region: ap-south-1
 serviceAccount:
   create: true
   name: aws-load-balancer-controller
+# Preserve webhook trust when the controller installer resumes.
+keepTLSSecret: true
 replicaCount: 2
 resources:
   requests: {cpu: 50m, memory: 96Mi}

@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>OpsProof | Verified evidence replay</title><meta name="robots" content="noindex"/>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"/>
+<title>OpsProof | Engineering evidence</title><meta name="robots" content="noindex"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"/>
 <style>
 :root{color-scheme:light;--canvas:#f2f0e9;--surface:#fcfaf6;--ink:#202a25;--muted:#52645a;--line:#d7dbd2;--accent:#30453a}*{box-sizing:border-box}
 body{margin:0;background:var(--canvas);color:var(--ink);font:16px/1.65 system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif}
@@ -13,7 +13,15 @@ h2{font-size:1.5rem;line-height:1.2;margin:.8rem 0}h3{font-size:1rem}dl{display:
 dt{font-size:.76rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}dd{margin:3px 0;overflow-wrap:anywhere}code{font:12px/1.5 ui-monospace,monospace}
 summary{cursor:pointer;color:var(--accent);font-weight:700}summary:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
 footer{padding:30px 0;border-top:1px solid var(--line);font-size:.87rem;color:var(--muted)}.empty{padding:30px;border:1px dashed var(--line)}
+nav{display:flex;flex-wrap:wrap;gap:8px 22px;margin-bottom:28px}
+a{color:var(--accent);text-underline-offset:.18em}
+section{margin:0 0 42px;scroll-margin-top:20px}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px}
+figure{margin:0;padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+figure img{display:block;width:100%;height:auto;border-radius:5px}
+figcaption{padding-top:10px}
+figcaption p{margin:.25rem 0 0;color:var(--muted);font-size:.9rem}
 @media(max-width:600px){main{padding:28px 16px 60px}.case{padding:18px}dl{grid-template-columns:1fr}}
-</style></head><body><main><header><div class="eyebrow">OpsProof / public evidence replay</div><h1>Observed incidents. Verifiable outcomes.</h1>
-<p>Offline read-only publication of manually reviewed, sanitized experiment evidence. No operator access, live API connection, cloud endpoint or recovery controls. Individual cases show their environment and limitations.</p></header>
+</style></head><body><main><header><div class="eyebrow">OpsProof</div><h1>Deployment and reliability evidence</h1>
+<p>Reviewed results from controlled Kubernetes experiments and a temporary AWS deployment.</p></header>
 __OPSPROOF_CASES__<footer>Independent engineering demonstration. Synthetic and temporary test observations are not production availability or customer-impact claims.</footer></main></body></html>

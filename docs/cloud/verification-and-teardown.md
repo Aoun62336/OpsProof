@@ -1,7 +1,7 @@
 # Cloud acceptance, evidence and teardown
 
 Live AWS acceptance requires verification against the deployed resources. Only the owner-run temporary AWS
-window can prove EKS addons/Pod Identity, real RDS failover and TLS, EBS/CNI,
+window can prove EKS addons/Pod Identity, private RDS connectivity and TLS, EBS/CNI,
 private ALB, VPC Link/API Gateway, actual image pulls and complete teardown.
 Keep exact commands, timestamps, exit codes and source/image identities.
 
@@ -33,7 +33,7 @@ Keep exact commands, timestamps, exit codes and source/image identities.
   no operator/API credentials may reach this edge.
 
 Screenshots should show the project architecture/status, private node placement,
-RDS encryption/Multi-AZ, healthy controller/addon views, operator pages, metrics,
+RDS encryption and Single-AZ placement, healthy controller/addon views, operator pages, metrics,
 logs/traces, Argo synchronization, bounded scaling and the read-only HTTPS edge.
 Hide account IDs, endpoints that should remain private, cookies and every Secret.
 Screenshots supplement command evidence; they do not replace it.

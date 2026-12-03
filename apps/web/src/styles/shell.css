@@ -10,6 +10,7 @@
   width: var(--sidebar-width);
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
   background: var(--forest);
   color: #edece5;
   border-right: 1px solid #33433a;
@@ -318,6 +319,7 @@
     max-width: none;
     max-height: none;
     height: 100dvh;
+    overflow-y: auto;
     margin: 0;
     padding: 0;
     border: 0;

@@ -14,7 +14,7 @@ container and generated session credentials were removed.
 - Endpoint guards reject external hosts, plaintext and unexpected ports.
 
 This tests API serialization and application reconciliation. It does not prove
-Terraform deployment, IAM, bucket policies, EKS, RDS failover, network controls,
+Terraform deployment, IAM, bucket policies, EKS, RDS connectivity, network controls,
 service quotas or billing. AWS explicitly excludes security assurance from the
 emulator; see [AWS security guidance](https://docs.aws.amazon.com/emulator/latest/userguide/security.html).
 

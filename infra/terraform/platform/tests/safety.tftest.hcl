@@ -78,7 +78,7 @@ run "enabled_topology" {
     error_message = "Subnets must not assign public IPs automatically."
   }
   assert {
-    condition     = aws_db_instance.control[0].multi_az && !aws_db_instance.control[0].publicly_accessible && aws_db_instance.control[0].storage_encrypted && aws_db_instance.control[0].engine_version == "18.6"
+    condition     = aws_db_instance.control[0].instance_class == "db.t4g.micro" && !aws_db_instance.control[0].multi_az && !aws_db_instance.control[0].publicly_accessible && aws_db_instance.control[0].storage_encrypted && aws_db_instance.control[0].engine_version == "18.6"
     error_message = "Managed control PostgreSQL must preserve the reviewed security/version contract."
   }
   assert {

@@ -21,6 +21,11 @@ flowchart LR
   WORK --> DB
   OBS --> DEMO
   OBS --> TEL[Metrics / logs / traces]
+  subgraph Public AWS ingress
+    VISITOR[Public visitor] --> HTTP[API Gateway HTTP API]
+    HTTP --> ALB[Internal load balancer via VPC link]
+    ALB --> EDGE[Static ingress probe]
+  end
   RUN[Explicit local trial executor] --> LEDGER[Durable trial ledger]
   VERIFY[Separate local verifier] --> LEDGER
 ```
@@ -45,15 +50,18 @@ database administrator remain trusted.
 Runtime investigation and the broader reliability benchmark have different
 schemas/scopes. An offline score does not qualify another adapter. Runtime AI
 remains disabled by operator choice. The NVIDIA adapter passed its frozen
-42-case development qualification; activation and real deployment acceptance
-remain separate gates. Earlier failed evaluations are retained. See the
+42-case development qualification. Enabling hosted AI requires a separate
+activation decision. Earlier failed evaluations are retained. See the
 [advisory decision](../engineering/advisory-evaluation.md).
 
 Compose/local Kubernetes preserve the controlled demo and recovery profiles.
 Temporary EKS uses read-only observation, private operator access, TLS/authenticated
 queues, separate DB roles and managed control PostgreSQL. The isolated public
 edge cannot proxy the operator API. Each private AZ has its own NAT gateway.
-Demo state and some telemetry components run with one replica.
+The temporary deployment used Single-AZ RDS for the control database. Demo
+state and some telemetry components run with one replica. The
+[AWS deployment evidence](../public/README.md#temporary-aws-deployment)
+records the observed behavior and teardown.
 
 Source, locks and migrations belong in Git. Large tools/caches use user-local
 storage; active private output is ignored. Historical proof retains immutable

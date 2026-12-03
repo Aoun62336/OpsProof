@@ -1,0 +1,42 @@
+{
+  "checked_utc": "2026-12-02T18:24:39Z",
+  "identities_checked": 59,
+  "identities_absent": 59,
+  "screenshots": [
+    {
+      "file": "eks-node-groups.png",
+      "title": "EKS node groups",
+      "caption": "Two active managed node groups with one desired node each."
+    },
+    {
+      "file": "worker-readiness.png",
+      "title": "Worker readiness",
+      "caption": "The private console showed one ready worker out of one requested, with ready dependencies."
+    },
+    {
+      "file": "read-only-runbooks.png",
+      "title": "Read-only runbooks",
+      "caption": "The temporary EKS profile showed workload observations with recovery actions disabled."
+    },
+    {
+      "file": "queue-burst-verification.png",
+      "title": "Queue Burst",
+      "caption": "The control plane recorded five submissions, five verified completions, and zero failures."
+    },
+    {
+      "file": "loki-job-completion.png",
+      "title": "Loki completion log",
+      "caption": "A worker completion message found by its demo job ID."
+    },
+    {
+      "file": "tempo-job-trace.png",
+      "title": "Tempo trace",
+      "caption": "A separate sampled job produced seven spans across the API, dispatcher, and worker."
+    },
+    {
+      "file": "prometheus-alert-rule.png",
+      "title": "Prometheus alert rule",
+      "caption": "The configured demo API availability rule was inactive at capture time."
+    }
+  ]
+}

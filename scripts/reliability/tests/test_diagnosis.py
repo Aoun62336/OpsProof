@@ -1,10 +1,12 @@
-"""Read-oriented M6 signature evaluation cannot expand M4 action authority."""
+"""Check diagnosis signatures and their recovery authorization boundary."""
 
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from opsproof_control.reliability_diagnosis import Observation, deterministic_reliability
 from pydantic import ValidationError
+
+OBSERVED_NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 def observation(**changes):
@@ -32,8 +34,8 @@ def test_saturated_signature_is_not_a_recovery_approval():
     "changes",
     [
         {"metrics_fresh": False},
-        {"observed_at": datetime.now(UTC) - timedelta(seconds=61)},
-        {"observed_at": datetime.now(UTC) + timedelta(seconds=15)},
+        {"observed_at": OBSERVED_NOW - timedelta(seconds=61)},
+        {"observed_at": OBSERVED_NOW + timedelta(seconds=15)},
         {"collection_errors": ["missing samples"]},
         {"contradictions": ["different clock windows"]},
         {"queue_age_seconds": None},
@@ -42,7 +44,8 @@ def test_saturated_signature_is_not_a_recovery_approval():
     ],
 )
 def test_missing_stale_or_inconsistent_evidence_abstains(changes):
-    assert deterministic_reliability(observation(**changes)).abstained
+    snapshot = observation(**{"observed_at": OBSERVED_NOW, **changes})
+    assert deterministic_reliability(snapshot, now=OBSERVED_NOW).abstained
 
 
 def test_two_competing_signatures_must_abstain():

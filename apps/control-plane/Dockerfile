@@ -4,8 +4,11 @@ FROM cgr.dev/chainguard/wolfi-base:latest@sha256:be019c1c74fe69204a42c4e10bc4d88
 
 # Vendor-signed glibc packages preserve the Python minor version and include the
 # upstream SQLite fixes; no unstable repository or locally patched library.
+# Set the OpenSSL floor explicitly because the base image pins these packages.
 RUN apk upgrade --no-cache \
-    && apk add --no-cache \
+    && apk add --no-cache --repository https://packages.wolfi.dev/os \
+        'openssl-4.0-libcrypto>=4.0.4-r0' \
+        'openssl-4.0-libssl>=4.0.4-r0' \
         python-3.14=3.14.10_git20261118-r0 \
         sqlite-libs=3.54.1-r1 \
         tzdata

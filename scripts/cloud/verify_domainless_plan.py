@@ -87,11 +87,11 @@ def check(plan: dict) -> dict:
             if after.get("instance_types") != ["m7i-flex.large"]:
                 raise ValueError("Unapproved worker instance type")
         if kind == "aws_db_instance":
-            if after.get("publicly_accessible") is not False or after.get("multi_az") is not True:
-                raise ValueError("Control RDS must be private and Multi-AZ")
+            if after.get("publicly_accessible") is not False or after.get("multi_az") is not False:
+                raise ValueError("Control RDS must be private and Single-AZ")
             if after.get("manage_master_user_password") is not True:
                 raise ValueError("RDS must own password generation")
-            if after.get("instance_class") != "db.t4g.small":
+            if after.get("instance_class") != "db.t4g.micro":
                 raise ValueError("Unapproved RDS size")
         if kind == "aws_eks_cluster":
             if after.get("version") != "1.37" or after.get("upgrade_policy") != [

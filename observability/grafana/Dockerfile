@@ -1,9 +1,14 @@
 # syntax=docker/dockerfile:1.7
-FROM cleanstart/grafana@sha256:f7d47c4ebb4b632bfb5e7d4c78b8a126e739cd6e733aeda15b720d93a4247eef AS upstream
+FROM cleanstart/grafana@sha256:40b92727ec74f17f8a00c384ffaee78d6e7fbc297d404b4a7ed75c37b8ada527 AS upstream
 FROM cgr.dev/chainguard/wolfi-base:latest@sha256:be019c1c74fe69204a42c4e10bc4d886a49bf5403ffa74374ef7baa408fc9a26
 
 # Keep the supported OS package inventory; never copy the vendor's unrecognized OS.
-RUN apk upgrade --no-cache && apk add --no-cache tzdata \
+# Set the OpenSSL floor explicitly because the base image pins these packages.
+RUN apk upgrade --no-cache \
+    && apk add --no-cache --repository https://packages.wolfi.dev/os \
+        'openssl-4.0-libcrypto>=4.0.4-r0' \
+        'openssl-4.0-libssl>=4.0.4-r0' \
+        tzdata \
     && mkdir -p /usr/share/grafana /var/lib/grafana /var/log/grafana /etc/grafana/provisioning \
     && chown 472:472 /var/lib/grafana /var/log/grafana
 COPY --from=upstream /usr/bin/grafana /usr/bin/grafana
@@ -13,7 +18,7 @@ COPY --from=upstream /usr/share/grafana/data/plugins-bundled/loki /usr/share/gra
 COPY --from=upstream /usr/share/grafana/data/plugins-bundled/prometheus /usr/share/grafana/data/plugins-bundled/prometheus
 COPY --from=upstream /usr/share/grafana/data/plugins-bundled/tempo /usr/share/grafana/data/plugins-bundled/tempo
 
-LABEL org.opsproof.grafana-source="cleanstart/grafana@sha256:f7d47c4ebb4b632bfb5e7d4c78b8a126e739cd6e733aeda15b720d93a4247eef"
+LABEL org.opsproof.grafana-source="cleanstart/grafana@sha256:40b92727ec74f17f8a00c384ffaee78d6e7fbc297d404b4a7ed75c37b8ada527"
 # These exact bundled plugins were rebuilt by the pinned publisher. Do not allow
 # arbitrary unsigned plugins or enable downloads. Their final binaries are scanned.
 ENV GF_PATHS_HOME=/usr/share/grafana \

@@ -37,12 +37,49 @@ jobs:
           docker compose -f compose.observability.yaml config --quiet
           docker compose -f compose.yaml -f compose.target-integration.yaml -f compose.demo.telemetry.yaml config --quiet
           docker compose -f compose.control.yaml -f compose.control.telemetry.yaml config --quiet
-      - name: Validate exact locked binaries, rendered profiles and alert behavior
-        run: |
-          uv run --project apps/control-plane --locked python -m scripts.platform.validate_observability --output .runtime/verification/observability-config
       - name: Run observability policy and independent-watch regression tests
         run: |
           uv run --project apps/control-plane --locked python -m pytest scripts/platform/tests/test_observability_contracts.py scripts/platform/tests/test_observability_watch.py scripts/platform/tests/test_telemetry_security.py -q
+  security:
+    name: Full telemetry inventory and vulnerability gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: '0.13.7'
+      - name: Install pinned scanner
+        uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514 # v0.2.6
+        with:
+          version: v0.76.2
+          cache: 'false'
+      - name: Build the monitoring artifacts once
+        run: |
+          docker build --pull --tag opsproof-tempo:verification observability/tempo
+          docker build --pull --tag opsproof-grafana:verification observability/grafana
+          docker build --tag opsproof-telemetry-fixture:verification apps/demo-workload
+          echo "TEMPO_IMAGE=$(docker image inspect opsproof-tempo:verification --format '{{.Id}}')" >> "$GITHUB_ENV"
+          echo "GRAFANA_IMAGE=$(docker image inspect opsproof-grafana:verification --format '{{.Id}}')" >> "$GITHUB_ENV"
+      - name: Validate pinned binaries, rendered profiles and alert rules
+        run: |
+          uv run --project apps/control-plane --locked python -m scripts.platform.validate_observability \
+            --tempo-image "$TEMPO_IMAGE" --output .runtime/verification/observability-config
+      - name: Scan components including OS-owned Go binaries and unfixed vulnerabilities
+        env:
+          OPSPROOF_COMPARISON_TOKEN: ${{ github.token }}
+        run: |
+          uv run --project apps/control-plane --locked python -m scripts.platform.scan_telemetry \
+            --grafana-image "$GRAFANA_IMAGE" --tempo-image "$TEMPO_IMAGE" \
+            --output .runtime/verification/observability-security
+      - name: Verify telemetry delivery, recovery and alerts with the scanned artifacts
+        run: |
+          fixture_id="$(docker image inspect opsproof-telemetry-fixture:verification --format '{{.Id}}')"
+          uv run --project apps/control-plane --locked python -m scripts.platform.verify_observability_runtime \
+            --fixture-image "$fixture_id" --grafana-image "$GRAFANA_IMAGE" --tempo-image "$TEMPO_IMAGE" \
+            --output .runtime/verification/observability-runtime
       - name: Retain configuration verification
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
@@ -57,30 +94,6 @@ jobs:
             .runtime/verification/observability-config/kubernetes/*.yml
             .runtime/verification/observability-config/kubernetes/validation.log
           retention-days: 14
-  security:
-    name: Full telemetry inventory and vulnerability gate
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
-        with:
-          version: '0.13.7'
-      - name: Install pinned scanner
-        uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514 # v0.2.6
-        with:
-          version: v0.76.2
-          cache: 'false'
-      - name: Build Grafana for verification
-        run: docker build --pull --tag opsproof-grafana:verification observability/grafana
-      - name: Scan components including OS-owned Go binaries and unfixed vulnerabilities
-        env:
-          OPSPROOF_COMPARISON_TOKEN: ${{ github.token }}
-        run: |
-          image_id="$(docker image inspect opsproof-grafana:verification --format '{{.Id}}')"
-          uv run --project apps/control-plane --locked python -m scripts.platform.scan_telemetry --grafana-image "$image_id" --output .runtime/verification/observability-security
       - name: Retain unfiltered reports, SBOMs, fixed-source proofs and gate outcomes
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
@@ -88,6 +101,7 @@ jobs:
           name: observability-security
           include-hidden-files: true
           path: |
+            .runtime/verification/observability-runtime/result.json
             .runtime/verification/observability-security/*.json
             .runtime/verification/observability-security/*.log
           retention-days: 30

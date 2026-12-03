@@ -22,7 +22,7 @@ REQUIRED = frozenset(
         "alb_hours",
         "alb_lcu",
         "api_gateway_requests",
-        "rds_multi_az",
+        "rds_single_az",
         "rds_storage",
         "ebs_root_and_pvcs",
         "public_ipv4",
@@ -89,7 +89,7 @@ def review(record: dict) -> dict:
             "nat_hours": 2,
             "public_ipv4": 2,
             "alb_hours": 1,
-            "rds_multi_az": 1,
+            "rds_single_az": 1,
         }.get(item["name"])
         if expected_count is not None and (
             item["unit"] != "hour" or count != expected_count or rate <= 0

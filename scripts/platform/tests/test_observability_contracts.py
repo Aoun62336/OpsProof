@@ -12,7 +12,10 @@ from scripts.platform.telemetry_images import runtime_images
 
 @pytest.mark.parametrize("cloud", [False, True])
 def test_all_replicas_discovered_and_only_prometheus_has_read_only_node_identity(cloud):
-    images = runtime_images("ghcr.io/offline/fixture/opsproof-grafana@sha256:" + "b" * 64)
+    images = runtime_images(
+        grafana_image="ghcr.io/offline/fixture/opsproof-grafana@sha256:" + "b" * 64,
+        tempo_image="ghcr.io/offline/fixture/opsproof-tempo@sha256:" + "c" * 64,
+    )
     rows = render(
         images, storage_class="opsproof-ebs-gp3" if cloud else "local-path", cloud_profile=cloud
     )["items"]
@@ -62,9 +65,17 @@ def test_compose_and_kubernetes_share_reviewed_immutable_images():
     )
 
 
-def test_cloud_cannot_use_a_local_grafana_source_tag():
+@pytest.mark.parametrize("role", ["grafana", "tempo"])
+def test_cloud_cannot_use_a_local_telemetry_source_tag(role):
+    images = runtime_images(
+        **{
+            f"{name}_image": f"ghcr.io/offline/fixture/opsproof-{name}@sha256:" + "a" * 64
+            for name in ("grafana", "tempo")
+            if name != role
+        }
+    )
     with pytest.raises(ValueError, match="Immutable telemetry image digests"):
-        render(runtime_images(), storage_class="opsproof-ebs-gp3", cloud_profile=True)
+        render(images, storage_class="opsproof-ebs-gp3", cloud_profile=True)
 
 
 @pytest.mark.parametrize("unowned,running", [(True, False), (False, True)])

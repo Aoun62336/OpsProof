@@ -16,7 +16,7 @@
     {"name": "alb_hours", "unit": "hour", "usd_per_unit": null, "quantity": 1},
     {"name": "alb_lcu", "unit": "flat", "usd_per_unit": null, "quantity": null},
     {"name": "api_gateway_requests", "unit": "flat", "usd_per_unit": null, "quantity": null},
-    {"name": "rds_multi_az", "unit": "hour", "usd_per_unit": null, "quantity": 1},
+    {"name": "rds_single_az", "unit": "hour", "usd_per_unit": null, "quantity": 1},
     {"name": "rds_storage", "unit": "hour", "usd_per_unit": null, "quantity": null},
     {"name": "ebs_root_and_pvcs", "unit": "hour", "usd_per_unit": null, "quantity": null},
     {"name": "public_ipv4", "unit": "hour", "usd_per_unit": null, "quantity": 2},

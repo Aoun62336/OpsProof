@@ -191,7 +191,10 @@ def main() -> None:
         (output / (controller["name"] + ".yaml")).write_text(rendered, encoding="utf-8")
         summaries.append({"profile": controller["name"], "objects": len(rows)})
     rows = telemetry(
-        runtime_images("ghcr.io/offline/fixture/opsproof-grafana@" + DIGEST),
+        runtime_images(
+            grafana_image="ghcr.io/offline/fixture/opsproof-grafana@" + DIGEST,
+            tempo_image="ghcr.io/offline/fixture/opsproof-tempo@" + DIGEST,
+        ),
         storage_class="opsproof-ebs-gp3",
         cloud_profile=True,
     )["items"]

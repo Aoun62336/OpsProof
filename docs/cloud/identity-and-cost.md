@@ -23,7 +23,7 @@ aws configure get region --profile opsproof-cloud
 
 Confirm the exact account, operator role ARN, Mumbai region, two distinct
 available AZs, current public IPv4 `/32`, EC2 vCPU quota, two `m7i-flex.large`
-offerings, and RDS `db.t4g.small` Multi-AZ PostgreSQL 18 minor availability.
+offerings, and RDS `db.t4g.micro` Single-AZ PostgreSQL 18 minor availability.
 Capture these facts privately; never substitute the native test fixtures.
 For the selected Kubernetes version, query `eks describe-addon-versions` for
 `eks-pod-identity-agent`, `vpc-cni`, `kube-proxy`, `coredns`,
@@ -45,8 +45,7 @@ Copy `docs/cloud/cost-input.example.json` into `.runtime/cloud/private/`.
 Populate all 17 categories with current Mumbai/account pricing and measured or
 conservative usage. Hourly quantities must include exactly two worker nodes,
 one EKS cluster, two NAT gateways and their two public IPv4 addresses, one
-ALB and one Multi-AZ RDS instance. RDS Multi-AZ
-pricing must already include its standby. Quote storage in hourly equivalents
+ALB and one Single-AZ RDS instance. Use Single-AZ rates for compute and gp3 storage. Quote storage in hourly equivalents
 or explicitly bounded flat allowances; include root disks, telemetry PVCs,
 snapshots/backups, NAT data, cross-AZ transfer, public IPv4, Secrets Manager,
 API Gateway, logs, S3 state versions, internet egress, taxes and teardown delays.
@@ -72,7 +71,7 @@ Reprice immediately before the owner approves the actual saved plans.
 
 Two private workers across two AZs use their own zone's NAT gateway. This keeps
 internet egress available to the surviving zone if the other zone loses its gateway.
-Multi-AZ RDS improves control database resilience. EBS-backed demo databases, Redis
+The temporary Single-AZ RDS instance has no standby. EBS-backed demo databases, Redis
 and the bounded monitoring services are single-replica demonstrations.
 The internal ALB's connection to the static edge is private HTTP; public API
 Gateway access has managed HTTPS. This is not end-to-end TLS or a claim of
