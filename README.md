@@ -4,6 +4,12 @@ OpsProof investigates incidents, runs controlled reliability trials, and verifie
 recovery for explicitly managed Kubernetes workloads. Its authenticated operator
 console shows operational evidence and recovery outcomes.
 
+On December 2, 2026, a temporary AWS deployment ran on EKS with Single-AZ
+PostgreSQL on RDS. The deployment verified job processing and the telemetry
+path through the API, dispatcher, and worker. After teardown, an independent
+audit verified that all 59 recorded deployment resource identities were absent.
+[View the deployment evidence](docs/public/README.md#temporary-aws-deployment).
+
 ## Getting started
 
 - [Run OpsProof locally](docs/operations/local-platform.md) using the local Kubernetes guide.
@@ -17,7 +23,7 @@ console shows operational evidence and recovery outcomes.
 | `apps/control-plane/` | Authenticated API, durable ledger, investigation, restricted action and independent verification processes |
 | `apps/demo-workload/` | Independent API, PostgreSQL job state, Redis Streams dispatcher and fenced worker |
 | `apps/web/` | React and TypeScript operator console, operational cards and read-only trial evidence |
-| `apps/edge-proof/` | Isolated, read-only public evidence viewer |
+| `apps/edge-proof/` | Isolated public AWS ingress probe serving a static page and health endpoint |
 | `infra/helm/` | Application and dependency deployment profiles |
 | `infra/k8s/` | Namespaces, network boundaries, recovery RBAC and local platform settings |
 | `infra/terraform/` | Separate state bootstrap, private platform and read-only public edge roots; disabled by default |
@@ -79,7 +85,8 @@ kubeconfigs, database state and raw operational evidence private.
 
 ## Deployment status
 
-AWS deployment and teardown verification are pending. See
-[cloud readiness](docs/cloud/readiness.md) for prerequisites and acceptance checks.
-Runtime AI is disabled. See the [advisory decision](docs/engineering/advisory-evaluation.md)
-for qualification details.
+The temporary AWS environment has been torn down. For a future deployment, see
+[cloud readiness](docs/cloud/readiness.md) for current-session prerequisites and
+acceptance checks. Runtime AI is disabled. The
+[advisory decision](docs/engineering/advisory-evaluation.md) records its
+qualification scope.

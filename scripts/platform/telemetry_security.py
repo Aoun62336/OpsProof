@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-IMAGE = "cleanstart/grafana@sha256:f7d47c4ebb4b632bfb5e7d4c78b8a126e739cd6e733aeda15b720d93a4247eef"
+IMAGE = "cleanstart/grafana@sha256:40b92727ec74f17f8a00c384ffaee78d6e7fbc297d404b4a7ed75c37b8ada527"
 REVISION = "bcfe9f230c1de0f79cfd2110b38062e0f41c81e9"
 VERSION = "v1.5.1-0.20260910130453-bcfe9f230c1d"
 MODULE = "github.com/grafana/tempo"

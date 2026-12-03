@@ -1,5 +1,45 @@
 # Public evidence
 
+## Temporary AWS deployment
+
+On December 2, 2026, OpsProof ran on EKS in Mumbai (`ap-south-1`) with two
+managed node groups and a Single-AZ PostgreSQL database for the control plane.
+The operator console was private. A separate public API Gateway endpoint served
+the static ingress probe. Follow the [system architecture](../architecture/system.md)
+for the service and network boundaries.
+
+| Capture | What it shows |
+| --- | --- |
+| [EKS node groups](screenshots/aws/eks-node-groups.png) | Two active managed node groups with one desired node each. |
+| [Worker readiness](screenshots/aws/worker-readiness.png) | One ready worker out of one requested, dependency readiness, and observation freshness in the private console. |
+| [Runbooks](screenshots/aws/read-only-runbooks.png) | The temporary EKS profile displayed workload observations with recovery actions disabled. |
+| [Queue Burst](screenshots/aws/queue-burst-verification.png) | The control plane recorded five submitted jobs, five verified completions, and zero failures. |
+| [Loki completion log](screenshots/aws/loki-job-completion.png) | A worker completion message located by its demo job ID. |
+| [Tempo trace](screenshots/aws/tempo-job-trace.png) | A separate sampled job produced seven spans across the API, dispatcher, and worker. |
+| [Prometheus alert rule](screenshots/aws/prometheus-alert-rule.png) | The demo API availability rule and its configured expression. The rule was inactive at capture time. |
+
+### Teardown
+
+Terraform reported 7 resources destroyed in the public edge, 63 in the
+platform, and 5 in the state bootstrap. The post-destroy audit completed at
+18:24 UTC on December 2, 2026.
+
+| Audit field | Result |
+| --- | --- |
+| Captured inventory complete | Yes |
+| Recorded deployment resource identities checked | 59 |
+| Outstanding recorded identities | 0 |
+| Verdict | `EXACT_IDENTITIES_NOT_FOUND` |
+
+Terraform reports resources tracked in state. The separate audit checks recorded
+AWS identities. Worker instances were verified terminated, and the RDS checks
+found zero matching snapshots and retained automated backups. The audit covers
+the temporary deployment. Account-level IAM setup and settled billing are
+reviewed separately. See the [verification and teardown procedure](../cloud/verification-and-teardown.md).
+
+The cloud worker observation stayed at one replica. The performance results
+below come from controlled local Kubernetes runs.
+
 ## Local results and screenshots
 
 The local Kubernetes benchmark ran three accepted trials per scaling mode against
@@ -65,7 +105,5 @@ Private source bindings remain in ignored runtime storage; raw trial artifacts,
 keys, account information and live operator URLs are excluded.
 
 Before publication, rerun `scripts.cloud.verify_curated_evidence` with the
-private bindings, render the site, run `verify_public_replay`, inspect it visually
-and have the owner review privacy and claims. The Pages workflow requires the
-exact reviewed JSON hash at the approved main commit and a protected deployment.
-Automated lineage and sanitizer checks do not replace that review.
+private bindings. Follow the [Pages preview and review procedure](../cloud/release.md#static-publication)
+to verify the full artifact and review the evidence before approving a deployment.

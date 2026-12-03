@@ -14,6 +14,10 @@ npm run test
 npm run build
 ```
 
+Production builds emit `dist/third-party-licenses.txt` with the bundled
+dependency and font notices. The web image serves it at
+`/third-party-licenses.txt`.
+
 Vite binds to loopback port 5173 and proxies `/api` to the existing control API at
 `127.0.0.1:8090`. Production Nginx serves built assets and proxies to the private
 control Service. Login uses an HttpOnly session; mutations include CSRF. Never

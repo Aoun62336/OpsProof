@@ -1,9 +1,9 @@
 # Container security and release gate
 
-Verified locally on 21 November 2026. All four final images passed complete
-vulnerability scans with zero CRITICAL, HIGH, MEDIUM, LOW or UNKNOWN findings.
-This is a dated result, not a guarantee against future vulnerabilities. Hosted
-CI, image publication and cloud acceptance remain separate owner gates.
+The 21 November 2026 local scans found zero vulnerabilities in the four
+application images tested at the time. See the
+[December release review](#december-3-release-review) for the newer scan of the
+published image digests and the rendered cloud configuration.
 
 ## Python runtime remediation
 
@@ -61,7 +61,7 @@ These local identities are not evidence of registry publication or attestation.
 ## nginx remediation
 
 The earlier nginx scan found CVE-2026-86144 in libxml2 2.13.9-r2. Both nginx
-Dockerfiles require at least 2.13.9-r3 and refresh signed Alpine packages through
+Dockerfiles now require at least 2.13.9-r5 and refresh signed Alpine packages through
 [Alpine's officially listed HTTPS kernel.org mirror](https://mirrors.alpinelinux.org/).
 The final web and edge images were rebuilt, smoke-tested and rescanned with zero
 findings. Their application source and approved UI palette were not changed.
@@ -100,7 +100,7 @@ source-built images; their keyless signatures were checked against the
 and Collector 0.165.0 use upstream images. No registry login or paid account is
 needed to pull these inputs.
 
-Grafana 13.3.1 is built by `observability/grafana/Dockerfile`. It copies the pinned
+Grafana is built by `observability/grafana/Dockerfile`. It copies the pinned
 publisher's patched server, web assets and exactly the three configured datasource
 plugins onto the same supported Wolfi OS base as the applications. The source
 vendor OS was rejected because Trivy has no advisory feed for it. The final
@@ -138,3 +138,47 @@ checked against the Docker context hash and actual image ID; they are not
 presented as published registry digests. Publication and cloud acceptance remain
 owner-run gates. The weekly observability workflow scans fresh advisory data;
 Docker input updates remain part of the monthly dependency-review process.
+
+## December 3 release review
+
+Trivy 0.76.2 used the advisory database updated at 07:07 UTC on December 3.
+The npm and both Python lockfiles had zero reported vulnerabilities. The
+image scan checked the immutable GHCR digests deployed in the temporary AWS
+environment. These findings affect reuse of those artifacts for a future
+deployment.
+
+| Published artifacts | Current findings at the release threshold |
+| --- | --- |
+| Web and edge | BusyBox and OpenSSL. Seven HIGH package/advisory rows per image. The signed Alpine index offers BusyBox `1.37.0-r32` and OpenSSL libraries `3.5.10-r0`. |
+| Demo and control | OpenSSL. Four HIGH rows per image. The signed Wolfi index offers patched libraries `4.0.4-r0`. |
+| Grafana | OpenSSL and OpenFGA, plus the two existing raw Tempo findings with exact upstream source-fix checks. OpenFGA requires `1.23.0` or later. |
+
+Fresh nginx builds picked up the Alpine fixes through their existing package
+upgrade. The Wolfi base pins the OpenSSL packages in its package selection.
+The Python and Grafana builds now install both OpenSSL libraries at a minimum
+of `4.0.4-r0` from the signed Wolfi repository. Grafana also uses the pinned
+CleanStart 13.3.2 build. The inspected Linux amd64 binary embeds OpenFGA
+`1.23.0`. The five rebuilt artifacts passed the local vulnerability gate.
+Grafana retained two raw Tempo entries, and the gate verified the same two
+upstream fixes for the new artifact. Full container integration and hosted
+release checks are tracked separately.
+
+Source scanning found 12 LOW findings and one MEDIUM finding. Helm rendering
+with explicit temporary-EKS values succeeded for the application, telemetry,
+and all five controller charts. A separate scan of those rendered manifests
+reported five CRITICAL and seven HIGH results across the Argo Rollouts,
+AWS Load Balancer Controller, External Secrets, and KEDA profiles.
+External Secrets sets non-root execution, drops all capabilities, and uses
+`RuntimeDefault` seccomp at the container level. Its certificate controller
+can patch two named validating webhooks. The remaining controller permissions
+require a review against their actual deployment responsibilities before
+another AWS run.
+
+The operator web build includes `third-party-licenses.txt` with the bundled
+license notices, including all three OFL font families. The static Pages
+artifact uses system fonts and reviewed screenshots. Before republishing the
+repackaged Grafana image, verify and document the exact distributor notices
+and available corresponding source for its server and bundled plugins.
+
+[OpenFGA advisory](https://github.com/openfga/openfga/security/advisories/GHSA-637h-v79h-mvqf)
+and [Grafana upstream licensing](https://github.com/grafana/grafana/blob/main/LICENSING.md).

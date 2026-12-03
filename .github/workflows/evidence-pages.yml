@@ -3,12 +3,12 @@ on:
   workflow_dispatch:
     inputs:
       publish_approved:
-        description: 'I independently reviewed real M6 evidence and approve PUBLIC release'
+        description: 'I independently reviewed the generated evidence site and approve public release'
         required: true
         type: boolean
         default: false
-      curated_sha256:
-        description: 'SHA256 of reviewed docs/public/cases.json at this exact main commit'
+      artifact_sha256:
+        description: 'Artifact SHA-256 printed by the verifier for this reviewed main commit'
         required: true
         type: string
 permissions:
@@ -33,29 +33,20 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Exact curated evidence integrity and source gate
+      - name: Render and verify the approved evidence artifact
         env:
-          APPROVED_HASH: ${{ inputs.curated_sha256 }}
+          APPROVED_HASH: ${{ inputs.artifact_sha256 }}
         run: |
           set -euo pipefail
           [[ "$APPROVED_HASH" =~ ^[a-f0-9]{64}$ ]] || { echo 'Invalid approval hash'; exit 1; }
-          test -f docs/public/cases.json
-          actual="$(sha256sum docs/public/cases.json | awk '{print $1}')"
-          test "$actual" = "$APPROVED_HASH" || { echo 'Curated evidence differs from approval'; exit 1; }
-          # Do not let the review link to another commit or publish raw M6 artifacts.
           test "$GITHUB_REF" = "refs/heads/main"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - name: Render sanitized read-only site
-        run: |
-          set -euo pipefail
-          mkdir -p .runtime/cloud/pages
           python3 -m scripts.cloud.build_public_replay \
             --curated-input docs/public/cases.json \
-            --output .runtime/cloud/pages/index.html \
+            --site-dir .runtime/cloud/pages \
             --review I_REVIEWED_PUBLIC_EVIDENCE
-          python3 -m scripts.cloud.verify_public_replay --html .runtime/cloud/pages/index.html
-          printf 'User-agent: *\nDisallow: /\n' > .runtime/cloud/pages/robots.txt
-          # No custom domain or operator endpoint, no live credentials.
+          python3 -m scripts.cloud.verify_public_replay \
+            --site-dir .runtime/cloud/pages --approved-sha256 "$APPROVED_HASH"
       - name: Configure GitHub Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - name: Upload only audited public directory

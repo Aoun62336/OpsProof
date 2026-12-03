@@ -2,8 +2,9 @@
 
 `.github/workflows/release.yml` is manual, restricted to reviewed `main`, and
 requires `publish_approved=true` plus the protected `opsproof-release` environment.
-Configure environment reviewers before first use. No publication has run during
-local implementation. No AWS identity is needed by the publishing workflow.
+Configure environment reviewers before first use. The temporary AWS deployment
+used an approved five-image GHCR release and retained provenance and SBOM
+verification results. No AWS identity is needed by the publishing workflow.
 
 ## Five-image identity
 
@@ -57,14 +58,28 @@ and actual progressive delivery are different acceptance claims.
 ## Static publication
 
 `.github/workflows/evidence-pages.yml` is a separate manual public release.
-It requires the exact SHA256 of reviewed `docs/public/cases.json` at `main` and
-a protected `github-pages` environment. Its renderer/auditor require exactly one
-uniquely identified record for each of the six scenarios, escape text, block
-obvious secrets/private endpoints/scripts/forms, and identify real source-tree
-hashes plus clean/dirty state. Hash validation does not prove truthful prose.
-Bind each curated record to actual private accepted evidence and independently
-review privacy, claims and limitations before publication. Publish neither raw
-logs nor provider credentials, account data or live operator URLs.
+It requires a protected `github-pages` environment, reviewed `main`, and the
+SHA-256 of the generated site artifact. The verifier covers the HTML,
+`robots.txt`, and the seven allowlisted PNGs. Changes to the captions, audit
+summary, case content, or image bytes change the approved digest.
+
+Preview from the repository root in Git Bash with Python 3.14:
+
+```bash
+preview=$(mktemp -d)
+python -m scripts.cloud.build_public_replay \
+  --curated-input docs/public/cases.json --site-dir "$preview/OpsProof" \
+  --review I_REVIEWED_PUBLIC_EVIDENCE
+python -m scripts.cloud.verify_public_replay --site-dir "$preview/OpsProof"
+python -m http.server 8080 --bind 127.0.0.1 --directory "$preview"
+```
+
+Open `http://127.0.0.1:8080/OpsProof/` and inspect the captions, screenshot
+pixels, links, and teardown summary. Compare claims with the accepted private
+evidence. Press Ctrl+C to stop the local server. At publication time, repeat
+the preview from the reviewed `main` commit and provide the verifier's
+`artifact_sha256` to the manual workflow. The workflow checks the digest again
+immediately before publishing the verified directory.
 
 The static edge serves only GET `/` and `/healthz`; it cannot proxy the operator
 API. The operator console stays private on loopback port-forwarding. Both static

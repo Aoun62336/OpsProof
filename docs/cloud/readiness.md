@@ -1,8 +1,14 @@
 # Cloud readiness
 
-AWS deployment acceptance is pending. The
-[owner deployment session](owner-deployment-session.md) covers account setup,
-regional and cost preflight, deployment, live acceptance and teardown.
+The December 2, 2026 temporary AWS deployment in Mumbai exercised two managed
+EKS node groups, Single-AZ PostgreSQL on RDS, private operator access, an
+isolated public ingress probe, and application telemetry. The teardown audit
+verified 59 recorded identities absent. See the
+[deployment result and screenshots](../public/README.md#temporary-aws-deployment).
+
+The [owner deployment session](owner-deployment-session.md) covers account setup,
+regional and cost preflight, deployment, live acceptance, and teardown for a
+future run.
 
 ## What is implemented
 
@@ -22,7 +28,7 @@ regional and cost preflight, deployment, live acceptance and teardown.
 - Runtime AI is disabled. The [advisory decision](../engineering/advisory-evaluation.md)
   records the evidence contract and qualification limits.
 
-## Remaining owner gates
+## Gates for a new deployment
 
 1. Review/merge the final branch, run hosted CI and approve/publish the exact
    five-image release; verify actual registry digests and attestations.
@@ -33,9 +39,11 @@ regional and cost preflight, deployment, live acceptance and teardown.
 4. Capture real cloud screenshots/machine evidence, then complete ordered
    teardown, exact-ID/discovery checks and later settled billing review.
 
-Local tests cannot establish EKS/CNI/Pod Identity/RDS/ALB behavior, an enforced
-spending ceiling or absence of future charges. Live AWS deployment and the
-owner acceptance checks remain pending.
+Use live checks for the new deployment's networking, credentials, database,
+ingress, workload, and telemetry. Use the billing record to establish posted
+cost and credits. The previous worker observation stayed at one replica.
+[Scaling measurements](../public/README.md#local-results-and-screenshots)
+cover the local Kubernetes benchmark.
 
 Start your session with [owner deployment steps](owner-deployment-session.md).
 Detailed procedures: [identity/cost](identity-and-cost.md),

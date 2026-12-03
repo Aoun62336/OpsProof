@@ -36,8 +36,12 @@ def test_errors_are_not_absence(message):
         )
 
 
-def test_exact_service_error_is_absence():
-    error = "An error occurred (ResourceNotFoundException) when calling DescribeCluster: missing"
+@pytest.mark.parametrize("prefix", ["", "\naws: [ERROR]: "])
+def test_exact_service_error_is_absence(prefix):
+    error = (
+        f"{prefix}An error occurred (ResourceNotFoundException) "
+        "when calling DescribeCluster: missing"
+    )
     with patch("scripts.cloud.audit_aws_cleanup.aws", return_value=(1, "", error)):
         assert (
             lookup("fixture", "ap-south-1", "eks_cluster", "opsproof-cloud")["status"]
