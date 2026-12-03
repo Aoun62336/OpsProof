@@ -6,9 +6,9 @@ Configure environment reviewers before first use. The temporary AWS deployment
 used an approved five-image GHCR release and retained provenance and SBOM
 verification results. No AWS identity is needed by the publishing workflow.
 
-## Five-image identity
+## Release image identity
 
-The same source commit builds demo, control, web, isolated edge and secured Grafana images. Each
+The same source commit builds demo, control, web, isolated edge, Grafana and Tempo images. Each
 image is scanned before push, receives a CycloneDX SBOM and requested provenance
 and SBOM attestations. The policy blocks HIGH/CRITICAL findings including unfixed findings. Grafana
 uses the supported Wolfi OS base; a narrowly bound OpenVEX fixed-source proof

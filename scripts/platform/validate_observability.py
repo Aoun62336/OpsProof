@@ -5,11 +5,12 @@ import subprocess
 from pathlib import Path
 
 from scripts.platform.observability import ROOT, inputs
+from scripts.platform.telemetry_images import external_images
 
 
-def validate(output: Path):
+def validate(output: Path, tempo_image: str):
     output.mkdir(parents=True, exist_ok=False)
-    images = json.loads((ROOT / "observability/images.lock.json").read_text())
+    images = {**external_images(), "tempo": tempo_image}
     checks = [
         ("prometheus", "/usr/bin/promtool", ["check", "config", "/etc/prometheus/prometheus.yml"]),
         (
@@ -104,7 +105,9 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
-    validate(parser.parse_args().output.resolve())
+    parser.add_argument("--tempo-image", required=True)
+    args = parser.parse_args()
+    validate(args.output.resolve(), args.tempo_image)
 
 
 if __name__ == "__main__":

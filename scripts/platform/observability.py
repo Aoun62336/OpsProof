@@ -7,7 +7,11 @@ procedures consume these same configuration sources and workload definitions.
 import re
 from pathlib import Path
 
-from scripts.platform.telemetry_images import local_grafana_image, runtime_images
+from scripts.platform.telemetry_images import (
+    TELEMETRY_CONTEXTS,
+    local_telemetry_image,
+    runtime_images,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 NS = "opsproof-observability"
@@ -198,7 +202,11 @@ def render(
     if any(
         not re.fullmatch(r"[a-zA-Z0-9_./:-]+@sha256:[0-9a-f]{64}", image)
         for name, image in images.items()
-        if not (name == "grafana" and not cloud_profile and image == local_grafana_image())
+        if not (
+            not cloud_profile
+            and name in TELEMETRY_CONTEXTS
+            and image == local_telemetry_image(name)
+        )
     ):
         raise ValueError("Immutable telemetry image digests required")
     if storage_class not in {"local-path", "opsproof-ebs-gp3"}:

@@ -76,7 +76,7 @@ The actual PostgreSQL minor must be locally compatible.
 
 Confirm your current public IPv4 `/32` independently and use only that address
 for operator access. Recheck it if your ISP/VPN changes. Confirm GHCR access and
-all five final release digests. Get fresh Mumbai prices/credit terms in the
+all six final release digests. Get fresh Mumbai prices/credit terms in the
 console, fill `cost-input.example.json` privately and run the cost review in
 [identity and cost](identity-and-cost.md). Set a teardown timer and review the
 two zonal NAT charges, the two associated public IPv4 addresses, and
@@ -85,8 +85,8 @@ the remaining single-replica workload limitations. Stop if any fact is unavailab
 ## 3. Freeze and publish the reviewed release
 
 Follow [release](release.md): protected main, successful hosted CI, manually
-approved five-image GHCR workflow, pullable immutable digests, SBOMs and actual
-attestation verification for all five. Retain one exact-run manifest at
+approved six-image GHCR workflow, pullable immutable digests, SBOMs and actual
+attestation verification for all six. Retain one exact-run manifest at
 `.runtime/cloud/release-manifest.json`. A local image hash is not a registry
 release digest. Configure the protected release/Pages environment reviewers
 before using them. Public evidence publication is optional and separately

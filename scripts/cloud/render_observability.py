@@ -15,7 +15,10 @@ def main() -> None:
     parser.add_argument("--release-manifest", type=Path, required=True)
     args = parser.parse_args()
     release = validate(json.loads(args.release_manifest.read_text(encoding="utf-8")))
-    images = runtime_images(release["images"]["grafana"])
+    images = runtime_images(
+        grafana_image=release["images"]["grafana"],
+        tempo_image=release["images"]["tempo"],
+    )
     result = render(images, storage_class="opsproof-ebs-gp3", cloud_profile=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")

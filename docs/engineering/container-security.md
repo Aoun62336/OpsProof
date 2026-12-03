@@ -93,12 +93,11 @@ does not authorize deployment or replace hosted release verification.
 
 ## Telemetry artifact remediation
 
-The observability image lock contains five public digest-pinned runtime images.
-Prometheus 3.16.0, Alertmanager 0.35.0 and Tempo 3.1.1 use public QuenchWorks
-source-built images; their keyless signatures were checked against the
-`quenchworks/images` GitHub workflow identity and GitHub OIDC issuer. Loki 3.7.10
-and Collector 0.165.0 use upstream images. No registry login or paid account is
-needed to pull these inputs.
+The observability image lock contains four public digest-pinned runtime images.
+Prometheus 3.16.0 and Alertmanager 0.35.0 use QuenchWorks source-built images;
+their keyless signatures were checked against the `quenchworks/images` workflow
+identity and GitHub OIDC issuer. Loki 3.7.10 and Collector 0.165.0 use upstream
+images. These inputs can be pulled anonymously.
 
 Grafana is built by `observability/grafana/Dockerfile`. It copies the pinned
 publisher's patched server, web assets and exactly the three configured datasource
@@ -131,13 +130,11 @@ reports retain any lower-severity findings and the two source-proven fixed
 mappings. Private current evidence is under
 `<external-root>/private/verification/observability-20261121/`.
 
-The existing owner-approved release now produces five artifacts, including
-Grafana, with SBOMs and requested attestations. Cloud telemetry requires the
-published Grafana digest from that exact-run manifest. Local source tags are
-checked against the Docker context hash and actual image ID; they are not
-presented as published registry digests. Publication and cloud acceptance remain
-owner-run gates. The weekly observability workflow scans fresh advisory data;
-Docker input updates remain part of the monthly dependency-review process.
+The owner-approved release builds six artifacts, including Grafana and Tempo,
+and creates SBOMs and attestations. Cloud telemetry takes both digests from
+that exact-run manifest. Local source tags are checked against the Docker
+context hash and actual image ID. The weekly observability workflow scans new
+advisory data. Publication and cloud acceptance remain owner-run gates.
 
 ## December 3 release review
 
@@ -168,9 +165,29 @@ backend. It reported HIGH `GHSA-vf52-ppm4-c35w` for both
 `go.opentelemetry.io/collector/config/configgrpc` and `confighttp`.
 The current pin and the newer publisher rebuild both embed version
 `0.153.0` of those modules. The [upstream advisory](https://github.com/advisories/GHSA-vf52-ppm4-c35w)
-identifies `1.71.0` as the fixed version. Keep the existing release gate in
-effect until a patched Tempo artifact passes the complete scan and
-monitoring integration checks.
+identifies `1.71.0` as the fixed version.
+
+The [Tempo Dockerfile](../../observability/tempo/Dockerfile) builds the stable
+[v3.1.1 source](https://github.com/grafana/tempo/tree/9db7df79d2af105a90d96484e6403e1fda0d011e)
+from a SHA-256-verified archive. The [patch](../../observability/tempo/dependencies.patch)
+pins the coordinated OpenTelemetry upgrade. The added module checksums live
+in `observability/tempo/go.sum`. The patch also includes Grafana's upstream
+receiver API adaptations from [#8219](https://github.com/grafana/tempo/pull/8219).
+It also updates `go-jose/v4` to `4.1.9` for
+[CVE-2026-116587](https://github.com/advisories/GHSA-mgcc-cww5-fp2q).
+The Dockerfile checks the corrected dependencies in the resulting binary and
+ships the upstream license with the non-root distroless runtime. The same
+source, patch and Dockerfile are the inputs for rebuilding the artifact:
+
+```sh
+docker build --pull --tag opsproof-tempo:verification observability/tempo
+```
+
+For routine updates, review the latest stable source and compare its module
+versions against the advisory. Retire the backport when a supported upstream
+stable image contains the fixes and passes both the strict scan and monitoring
+integration. Keep this build recipe and the matching source and notices
+available for any distributed backport image.
 
 Source scanning found 12 LOW findings and one MEDIUM finding. Helm rendering
 with explicit temporary-EKS values succeeded for the application, telemetry,

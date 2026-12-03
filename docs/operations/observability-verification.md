@@ -41,9 +41,11 @@ python -m scripts.compose.prepare_observability --storage
 
 This never recursively changes existing data. Compose disables volume copy-up
 so vendor directory ownership cannot override these explicit service UIDs.
-Grafana is built from `observability/grafana/Dockerfile`; the other five images
-are pinned in `observability/images.lock.json`. Cloud uses the secured Grafana
-digest from the approved five-artifact release manifest, never its source image.
+Compose builds Grafana and Tempo from their Dockerfiles under `observability/`.
+The four external images are pinned in `observability/images.lock.json`. Local
+Kubernetes uses the source-built images after the local image builder records
+their provenance. EKS uses the Grafana and Tempo digests from the same reviewed
+release manifest as the application images.
 
 Run the independent foreground owner watch during the deployment session with
 explicit loopback Prometheus/Alertmanager forwards. It needs no OpsProof API:
@@ -58,7 +60,7 @@ notification provider or paid service is configured.
 
 Exact pinned binaries, behavioral alert tests and rendered profiles are checked
 by `scripts.platform.validate_observability`. The disposable
-`scripts.platform.verify_observability_runtime` requires exact built image IDs,
+`scripts.platform.verify_observability_runtime` requires exact demo fixture, Grafana and Tempo image IDs,
 uses only owned fixtures/volumes and tests the actual export/query/webhook path.
 The security workflow retains comprehensive raw inventories, SBOMs and policy
 outcomes. It rejects unsupported OS feeds instead of treating missing coverage

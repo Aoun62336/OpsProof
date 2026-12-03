@@ -11,7 +11,7 @@ from scripts.platform.local_cluster import kubectl_prefix
 from scripts.platform.observability import inputs, render
 from scripts.platform.preflight import ROOT
 from scripts.platform.render_local_secrets import read_env
-from scripts.platform.telemetry_images import local_grafana_image
+from scripts.platform.telemetry_images import TELEMETRY_CONTEXTS, local_telemetry_image
 from scripts.reliability.build_images_local import context_hash
 
 NS = "opsproof-observability"
@@ -24,20 +24,20 @@ def main():
     images = []
     identities = {}
     for name, image, *_rest in services:
-        if name == "grafana":
+        if name in TELEMETRY_CONTEXTS:
             record = json.loads(
                 (ROOT / ".runtime/reliability/acceptance/image-provenance.json").read_text()
-            )["grafana"]
+            )[name]
             actual = subprocess.check_output(
                 ["docker", "image", "inspect", image, "--format", "{{.Id}}"], text=True
             ).strip()
             if (
-                image != local_grafana_image()
+                image != local_telemetry_image(name)
                 or record["tag"] != image
-                or record["source_content_sha256"] != context_hash(ROOT / "observability/grafana")
+                or record["source_content_sha256"] != context_hash(TELEMETRY_CONTEXTS[name])
                 or record["local_image_id"] != actual
             ):
-                raise RuntimeError("Build the current secured Grafana artifact before deployment")
+                raise RuntimeError(f"Build the current {name} artifact before deployment")
             identities[name] = image
             imported = import_image(image, actual, "opsproof")
             images.append({"service": name, **imported})

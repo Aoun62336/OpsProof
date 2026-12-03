@@ -24,6 +24,7 @@ class ReleaseManifestTests(unittest.TestCase):
                     ("web", "c"),
                     ("edge", "d"),
                     ("grafana", "e"),
+                    ("tempo", "f"),
                 )
             },
         }

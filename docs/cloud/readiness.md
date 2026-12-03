@@ -31,7 +31,7 @@ future run.
 ## Gates for a new deployment
 
 1. Review/merge the final branch, run hosted CI and approve/publish the exact
-   five-image release; verify actual registry digests and attestations.
+   six-image release; verify its registry digests and attestations.
 2. Configure the named short-lived AWS profile, verify Mumbai service versions,
    offerings/quotas, actual node capacity and fresh account-specific costs.
 3. Review and owner-apply saved bootstrap/platform/edge plans in order. Bootstrap
