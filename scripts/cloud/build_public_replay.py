@@ -125,7 +125,7 @@ def render_deployment(record: dict) -> str:
         image = f"{SCREENSHOT_DIR}/{filename}"
         figures.append(
             f'<figure><a href="{image}"><img loading="lazy" src="{image}" alt="{title}"></a>'
-            f'<figcaption><strong>{title}</strong><p>{caption}</p></figcaption></figure>'
+            f"<figcaption><strong>{title}</strong><p>{caption}</p></figcaption></figure>"
         )
 
     return f'''
@@ -156,9 +156,7 @@ def render_deployment(record: dict) -> str:
 </section>'''
 
 
-def build(
-    cases: list[dict], *, require_all: bool = False, deployment: dict | None = None
-) -> str:
+def build(cases: list[dict], *, require_all: bool = False, deployment: dict | None = None) -> str:
     if not isinstance(cases, list) or len(cases) > 24:
         raise ValueError("Expected a bounded set of curated evidence cases")
     if require_all and (
@@ -204,16 +202,15 @@ def build(
     template = Path(__file__).with_name("templates") / "replay.html"
     local = (
         '<section id="local-results"><h2>Local reliability evidence</h2>'
-        '<p>The cases document bounded local experiments. The repository evidence page '
-        'contains the separate local Kubernetes scaling benchmark and methodology.</p>'
+        "<p>The cases document bounded local experiments. The repository evidence page "
+        "contains the separate local Kubernetes scaling benchmark and methodology.</p>"
         f"{main}</section>"
     )
     content = local
     if deployment is not None:
         links = "".join(f'<li><a href="{url}">{label}</a></li>' for label, url in DOC_LINKS.items())
         reproduce = (
-            '<section id="reproduce"><h2>Reproduce the checks</h2>'
-            f"<ul>{links}</ul></section>"
+            f'<section id="reproduce"><h2>Reproduce the checks</h2><ul>{links}</ul></section>'
         )
         content = render_deployment(deployment) + local + reproduce
     return template.read_text(encoding="utf-8").replace("__OPSPROOF_CASES__", content, 1)

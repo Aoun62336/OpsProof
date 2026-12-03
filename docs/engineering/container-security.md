@@ -163,6 +163,15 @@ Grafana retained two raw Tempo entries, and the gate verified the same two
 upstream fixes for the new artifact. Full container integration and hosted
 release checks are tracked separately.
 
+The hosted telemetry gate also scanned the separately pinned Tempo 3.1.1
+backend. It reported HIGH `GHSA-vf52-ppm4-c35w` for both
+`go.opentelemetry.io/collector/config/configgrpc` and `confighttp`.
+The current pin and the newer publisher rebuild both embed version
+`0.153.0` of those modules. The [upstream advisory](https://github.com/advisories/GHSA-vf52-ppm4-c35w)
+identifies `1.71.0` as the fixed version. Keep the existing release gate in
+effect until a patched Tempo artifact passes the complete scan and
+monitoring integration checks.
+
 Source scanning found 12 LOW findings and one MEDIUM finding. Helm rendering
 with explicit temporary-EKS values succeeded for the application, telemetry,
 and all five controller charts. A separate scan of those rendered manifests

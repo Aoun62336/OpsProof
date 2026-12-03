@@ -72,8 +72,10 @@ class AuditParser(HTMLParser):
             self.errors.append(f"Forbidden element <{tag}>")
         if a.get("id"):
             self.element_ids.append(a["id"])
-        if self.site and tag == "a" and a.get("href") in (
-            SECTION_LINKS | IMAGE_PATHS | set(DOC_LINKS.values())
+        if (
+            self.site
+            and tag == "a"
+            and a.get("href") in (SECTION_LINKS | IMAGE_PATHS | set(DOC_LINKS.values()))
         ):
             self.links.add(a.pop("href"))
         if self.site and tag == "img" and a.get("src") in IMAGE_PATHS and a.get("alt"):
