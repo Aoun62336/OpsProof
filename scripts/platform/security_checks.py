@@ -88,8 +88,7 @@ def main():
         manifests.extend(
             obj
             for obj in yaml.safe_load_all(rendered)
-            if obj
-            and obj["apiVersion"] in ("v1", "apps/v1", "batch/v1", "autoscaling/v2")
+            if obj and obj["apiVersion"] in ("v1", "apps/v1", "batch/v1", "autoscaling/v2")
         )
     checked = subprocess.run(
         [
@@ -114,9 +113,7 @@ def main():
         len(manifests),
         "strict built-in resource schemas",
     )
-    print(
-        "Custom resources are checked against installed API-server CRDs during live acceptance."
-    )
+    print("Custom resources are checked against installed API-server CRDs during live acceptance.")
 
 
 if __name__ == "__main__":

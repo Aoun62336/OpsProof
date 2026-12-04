@@ -173,8 +173,7 @@ ROUTING_FILES = (
 def inputs_for(scope, path):
     _, workflow, patterns = SCOPES[scope]
     return path in (*ROUTING_FILES, f".github/workflows/{workflow}.yml") or (
-        not path.endswith(".md")
-        and any(fnmatchcase(path, pattern) for pattern in patterns)
+        not path.endswith(".md") and any(fnmatchcase(path, pattern) for pattern in patterns)
     )
 
 
@@ -214,9 +213,7 @@ def reuse(planned, runs, jobs_for_run, repository_id, current_run, same_workflow
             scope = wanted[caller]
             # Telemetry requires both the configuration and the runtime/security jobs.
             expected = 2 if scope == "telemetry" else 1
-            if len(checked) == expected and same_workflow(
-                run["head_sha"], SCOPES[scope][1]
-            ):
+            if len(checked) == expected and same_workflow(run["head_sha"], SCOPES[scope][1]):
                 planned[wanted.pop(caller)]["run"] = False
                 print(f"Reused {caller} from run {run['id']}")
 
@@ -226,9 +223,7 @@ def git_output(*args):
 
 
 def main():
-    event = json.loads(
-        Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8")
-    )
+    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
     pr = event["pull_request"]
     # The PR merge commit covers the actual checked-out result, including deletions.
     changed = git_output("diff", "--no-renames", "--name-only", "-z", "HEAD^1", "HEAD")
@@ -266,9 +261,7 @@ def main():
             == 0
         )
 
-    if event["action"] == "synchronize" and any(
-        entry["run"] for entry in planned.values()
-    ):
+    if event["action"] == "synchronize" and any(entry["run"] for entry in planned.values()):
         query = urlencode(
             {
                 "branch": pr["head"]["ref"],
@@ -287,9 +280,7 @@ def main():
                 same_workflow,
             )
         except (OSError, ValueError, KeyError) as error:
-            print(
-                f"Previous checks unavailable ({type(error).__name__}); run unverified suites."
-            )
+            print(f"Previous checks unavailable ({type(error).__name__}); run unverified suites.")
 
     print(
         "Selected suites:",

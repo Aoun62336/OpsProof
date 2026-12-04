@@ -38,13 +38,9 @@ class ScopeTests(unittest.TestCase):
         changed = ["apps/web/src/pages/ReportsPage.tsx"]
         content = [(b"source-a", changed[0])]
         baseline = plan(changed, content, 28)["web"]
-        self.assertEqual(
-            plan(changed, [*content, (b"docs-b", "README.md")], 28)["web"], baseline
-        )
+        self.assertEqual(plan(changed, [*content, (b"docs-b", "README.md")], 28)["web"], baseline)
         self.assertNotEqual(
-            plan(changed, [*content, (b"lock-b", "apps/web/package-lock.json")], 28)[
-                "web"
-            ],
+            plan(changed, [*content, (b"lock-b", "apps/web/package-lock.json")], 28)["web"],
             baseline,
         )
         self.assertNotEqual(plan(changed, content, 29)["web"], baseline)

@@ -21,15 +21,11 @@ def scan(workflows: list[Path]) -> list[str]:
         for match in REF.finditer(content):
             reference = match.group(1)
             # Local reusable workflows resolve from the caller commit.
-            local = re.fullmatch(
-                r"\./\.github/workflows/([A-Za-z0-9_-]+\.yml)", reference
-            )
+            local = re.fullmatch(r"\./\.github/workflows/([A-Za-z0-9_-]+\.yml)", reference)
             if local and (workflow.parent / local.group(1)).is_file():
                 continue
             if not PIN.fullmatch(reference):
-                issues.append(
-                    f"{workflow}: unpinned or unsupported reference {reference}"
-                )
+                issues.append(f"{workflow}: unpinned or unsupported reference {reference}")
     return issues
 
 
