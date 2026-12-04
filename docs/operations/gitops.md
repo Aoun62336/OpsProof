@@ -1,48 +1,48 @@
-# GitOps reconciliation protocol
+# GitOps ownership and reconciliation
 
-Argo CD owns the adopted application resources. Source/image identity and a single
-reconciler are the operational contracts; local Git availability is separate from
-GitHub publication.
+Argo CD reconciles adopted application resources from a reviewed Git revision
+and image identities. Verify which application owns a resource before editing
+it. Source revision, image provenance, and live workload state each answer
+a different question.
 
-## Local source and adoption
+## Local adoption and routine updates
 
-The local generator validates repository/revision syntax, not remote reachability.
-The read-only local Git server can provide a reviewed local commit without pushing
-it to GitHub. It must be reachable by repo-server at the intended full SHA. Ensure
-the recorded image provenance also matches the source; a commit-derived tag alone
-does not prove an image built from a dirty tree.
+Start from a verified [local deployment](local-platform.md). Inspect the
+foundation and gateway receipts. The existing helpers
+`scripts.platform.serve_local_git`, `scripts.platform.install_argocd`, and
+`scripts.platform.adopt_gitops` prepare the local source, install Argo CD, and
+adopt the five local Applications. The installer uses the pinned
+`PyYAML==6.0.3` tooling environment. Adoption consumes
+`.runtime/platform/acceptance/gitops-images.json`. Recover or regenerate the
+verified provenance from a reviewed build if that receipt is missing.
 
-The existing helpers are `scripts.platform.serve_local_git`,
-`scripts.platform.install_argocd` and `scripts.platform.adopt_gitops`.
-Run them only in an approved local deployment session with locked dependencies;
-the installer requires `--with PyYAML==6.0.3` in the uv invocation. Adoption consumes
-`.runtime/platform/acceptance/gitops-images.json`; inspect that existing provenance
-before any write. It adopts five Applications in order while retaining Helm history
-and PVCs. Do not reconstruct deployment identities or assume this file exists in a
-fresh checkout. Follow [local operation](local-runbook.md).
+The read-only local Git server lets repo-server read a reviewed local commit.
+Check live reachability at the full SHA. Use the matching recorded image
+identity. A commit-derived tag alone does not identify the inputs of a dirty
+build.
 
-For existing Applications, update reviewed Git revisions and affected image
-parameters, preserving narrowly scoped controller-owned-field exceptions. Never run
-parallel `helm upgrade` commands against Argo-owned releases. Secrets remain outside
-Git. Do not add whole-resource drift exclusions or automatic PVC pruning.
+After adoption, change the intended revision and affected image parameters in
+the owned Applications. Avoid competing Helm updates. Keep secrets out of Git,
+retain PVCs and Helm history, and preserve the narrow field exceptions for
+Rollouts-managed route weights and recovery-managed worker replicas.
 
-## Acceptance
+## Temporary cloud ownership
 
-Verify repository reachability, source SHA, actual image identity, scoped AppProject
-and Kubernetes permissions, initial sync, non-destructive drift reconciliation and
-recovery from missing prerequisites. Application annotations in a JSON List do not
-order independent sync operations; verify dependencies/storage before applications
-and migrations, then UI routing. Controller health is not progressive-delivery proof.
+Use the [release procedure](../engineering/release.md) to verify the six-image
+manifest. `scripts.cloud.render_gitops` renders six workload Applications at its
+source SHA. Initial sync is manual and ordered. Complete dependency and storage
+checks, migrations, application readiness, and UI routing in the sequence
+defined by the [cloud runtime procedure](../cloud/runtime-deployment.md).
 
-## Temporary cloud profile
+After bootstrap, the owner can enable reconciliation with pruning off.
+Controllers, RBAC, secrets, and telemetry remain under their documented
+bootstrap owners. The cloud workloads use Deployments, HPA, and KEDA.
+Local progressive delivery has its own Rollouts/router checks.
 
-Cloud controller charts and checksums are pinned under `infra/k8s/cloud/`.
-`scripts.cloud.render_gitops` consumes the verified six-image release manifest
-and renders six workload Applications at its exact source SHA. Initial sync is
-manual and ordered. Reconciliation may be enabled only after bootstrap checks;
-automatic pruning stays off. The cloud profile uses Deployments/HPA/KEDA, not an
-unverified transplant of the local traffic-router integration.
+## Verify convergence
 
-See [approved release](../cloud/release.md) and
-[runtime deployment](../cloud/runtime-deployment.md). A local passing check does
-not establish hosted CI, registry trust, real IAM, CNI or AWS deployment acceptance.
+Check repository reachability, live revision and image identity, scoped
+permissions, readied dependencies, and intended reconciliation. Application
+sync-wave annotations do not order separate Application syncs. Record the
+actual result and distinguish successful sync from workload behavior or
+rollback verification.

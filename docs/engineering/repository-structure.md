@@ -1,125 +1,73 @@
-# Repository structure and compatibility
+# Developer setup and repository map
 
-OpsProof has three independently deployed applications and a minimal public edge.
-The web UI calls the authenticated control API. Dedicated control-plane processes
-collect evidence, investigate incidents, reconcile bounded actions and verify
-outcomes. The demonstration workload owns its database and queue processing.
-See [system architecture](../architecture/system.md) for these boundaries.
+Use this guide to identify the right code owner, set up a clean checkout, and
+run source checks. For system behavior see the
+[architecture](../architecture/system.md). For cluster setup see
+[local Kubernetes](../operations/local-platform.md).
 
-```text
-apps/
-  control-plane/     API, workers, migrations and application tests
-  demo-workload/     Queue demonstration, migrations and application tests
-  web/               Operator UI, component tests and browser tests
-  edge-proof/        Isolated read-only public evidence page
-benchmarks/          Frozen incident datasets and load-generation definitions
-conftest.py          Shared test collection setup
-scripts/
-  compose/           Docker Compose preparation and verification
-  platform/          Local Kubernetes, GitOps, gateway and platform checks
-  reliability/       Trials, evidence, capacity, cost and verification
-  cloud/             Cloud preparation, release contracts and owner safeguards
-  paths.py           External cache/tool storage and historical evidence lookup
-  security_tools.py  Checksum-pinned security tool bootstrap
-infra/
-  helm/              Application and dependency charts
-  k8s/               Local/cloud controllers, policies and GitOps configuration
-  terraform/         Independent state-bootstrap, platform and public-edge roots
-  emulator/          Signed local AWS Emulator test packaging
-  k3d/               Local cluster definition
-observability/       Metrics, alerts and dashboards
-.github/             CI, release and dependency update automation
-docs/
-  architecture/      Current design and UI conventions
-  engineering/       Current structure, verification and AI qualification decision
-  operations/        Maintained local operating procedures
-  cloud/             Owner preparation, deployment, proof and teardown
-  public/            Sanitized scenario records and local screenshots
-```
+## Toolchain
 
-Root Compose overlays are separate opt-in recovery, telemetry and integration
-configurations. They remain at the root because existing commands and build
-contexts use them. Package markers, matching Python version files and per-service
-shutdown code support independently built applications; they are intentional.
+| Task | Tools |
+| --- | --- |
+| Python and web development | Git, Python 3.14, uv 0.13.7, Node.js 24, npm. Use the committed Python and npm lockfiles. |
+| Source and infrastructure checks | Helm 4.1.4 and Terraform 1.17.1 are the versions used by CI. The native secret-scanner version and checksums are in `scripts/security_tools.py`. |
+| Local runtime | Docker with Linux containers, k3d, kubectl, and Helm. The local preflight checks installation, context prerequisites, and resource headroom. |
+| AWS release and deployment | AWS CLI, GitHub CLI, jq, and the infrastructure tools above. See [release](release.md) and the [AWS runbook](../cloud/owner-deployment-session.md). |
+| Load trials | k6 and a reviewed local deployment. Use the [trial protocol](../operations/reliability-verification.md). |
 
-## Naming and compatibility
+## Bootstrap a clean checkout
 
-Use Python snake_case for modules/functions/tests, PascalCase for classes and
-React components, kebab-case for documentation and infrastructure names, and
-existing platform conventions for environment variables and SQL objects. Name
-tests after behavior, not milestones. Run tooling from the repository root with
-`python -m scripts.<responsibility>.<module>` so package imports are consistent.
+Run from the repository root in Git Bash:
 
-Maintained tooling uses `platform`, `reliability`, `cloud` and `compose` names.
-Existing API routes, settings, Helm values, SQL names, migration revisions and
-benchmark inputs remain compatibility contracts. Keep the original identifiers
-and receipt paths in archived records so measurements remain traceable.
-
-## Generated files and retention
-
-Git tracks source, lockfiles, configuration and curated documentation. It ignores
-`.env`, `.runtime`, dependencies, build output, bytecode and caches. Source and
-lockfiles are required; installed `.venv` and `node_modules` are normal disposable
-local dependencies. A large Explorer count is not the Git source count.
-
-Current verification output stays under ignored `.runtime/verification`;
-current local platform configuration uses `.runtime/platform`, and current
-trial/build tooling uses `.runtime/reliability`. Preserve active kubeconfigs,
-webhook tokens, private trial evidence and image exports until their retention
-conditions have been checked. Never use a broad `git clean -fdx` as cleanup.
-
-Large tools, package caches, isolated Terraform validation data and retained
-historical records live outside the checkout:
-
-- Windows: `%LOCALAPPDATA%/OpsProof`.
-- Linux: `${XDG_CACHE_HOME:-~/.cache}/opsproof`.
-- Override: absolute `OPSPROOF_LOCAL_DIR`, outside the source checkout.
-- `tools/`: pinned scanner/plugin binaries; `cache/`: regenerable downloads.
-- `terraform/validation/`: per-checkout, per-root backend-free validation data.
-- `private/checkpoints/`: verified private configuration checkpoints.
-- `private/archive/legacy-runtime/`: preserved historical evidence with original
-  bytes/locators. Windows private storage has owner/SYSTEM-only ACLs.
-- `private/archive/documentation-finalization/` retains the original reviews and
-  interim reports removed from the working tree, with their paths and SHA-256
-  hashes in the archive manifest.
-- `private/archive/portfolio-proof/` preserves the original local reports and
-  shutdown receipt consolidated into the verification guide.
-
-`scripts.paths.read_artifact` resolves current and historical paths, then private
-archived originals. Isolated test checkouts
-cannot silently consult another checkout's historical archive. Archived handover
-copies may have Windows paths longer than 260 characters; use extended-length
-paths for exhaustive archive inspection. They are not build inputs.
-
-Relocation reduces checkout size; it does not free disk by itself. Hash-verified
-provider hardlinks remove duplicate payloads. Unique evidence is archived, not
-deleted. Retention inventories and private reports stay outside the public source.
-
-## Reproduction and verification
-
-Copy `.env.example` only when `.env` does not exist, generate independent local
-passwords/tokens, and leave AI/recovery disabled. Never copy another checkout's
-secrets, installed environments or `.runtime` into a reproduction checkout.
-
-```text
+```bash
 uv sync --project apps/control-plane --locked
 uv sync --project apps/demo-workload --locked
 npm --prefix apps/web ci
-uv run --project apps/control-plane --locked --with PyYAML==6.0.3 python -m scripts.reliability.validate_source
-uv run --project apps/control-plane --locked python -m scripts.cloud.validate_infrastructure
-uv run --project apps/control-plane --locked --with PyYAML==6.0.3 python -m scripts.cloud.validate_schemas
+uv run --project apps/control-plane --locked python -m scripts.reliability.validate_source
 ```
 
-The source gate renders charts before the schema gate. Public dependency/schema
-registries may be needed; these commands need no model key or AWS account.
-Terraform validation uses external data and committed mocks; it never initializes
-a state backend or runs apply. Docker integrations are separate bounded checks
-and remove only their owned resources. Local Kubernetes need not be running.
+The source gate resolves the pinned native scanner through the
+[security tool bootstrap](../../scripts/security_tools.py). It verifies the
+archive checksum when fetching the tool. Source validation records commands,
+exit codes, and source hashes in ignored local output. It covers Python and web checks, Helm rendering, schema
+validation, k6 script syntax, and secret scanning. It uses public dependencies
+as needed. The [Terraform guide](../cloud/terraform-operations.md#validate-without-aws)
+covers mock validation. [Reliability verification](../operations/reliability-verification.md)
+covers disposable SQL/browser and live Kubernetes checks.
 
-See [cloud readiness](../cloud/readiness.md) for the distinction between local
-verification, hosted release proof and owner-run cloud acceptance.
+For local execution, start with [the environment example](../../.env.example)
+only if `.env` is absent. Supply independent local credentials. Keep runtime
+AI and recovery disabled until their separate operating requirements are met.
+Install from locks in a fresh checkout. Virtual environments, installed
+packages, and another workspace's runtime files are local state.
 
-## Dependency updates
+## Where code belongs
 
-[Dependabot](../../.github/dependabot.yml) proposes monthly Python, npm, Docker
-and GitHub Actions updates. Review compatibility and CI results before merging.
+| Path | Responsibility |
+| --- | --- |
+| `apps/control-plane/` | Authenticated API, experiment and incident state, action/evidence workers, migrations, and tests. |
+| `apps/demo-workload/` | Demo job API, PostgreSQL job state, durable outbox, Redis Streams dispatcher, workers and tests. |
+| `apps/web/` | Operator console, unit and browser checks, build and serving configuration. |
+| `apps/edge-proof/` | Isolated public static probe. |
+| `infra/` | Terraform roots, deployment profiles, controller policy, local cluster config, and emulator packaging. |
+| `observability/` | Metric discovery, alert rules, log/trace exports, data sources, and image inputs. |
+| `scripts/` | Compose, platform, reliability, and cloud tooling. Invoke Python modules from the repository root. |
+| `benchmarks/` and `.github/` | Frozen evaluation inputs, load profile, CI, release and dependency updates. |
+
+Use existing module and test naming conventions. API routes, Helm keys,
+migration revisions, acknowledgment strings, and benchmark identities are
+compatibility contracts.
+
+## Generated files and retention
+
+Keep source, config, migrations, locks, and curated proof in Git. Current
+private results belong under ignored `.runtime`. The external tool/cache
+directory is `%LOCALAPPDATA%/OpsProof` on Windows and
+`${XDG_CACHE_HOME:-~/.cache}/opsproof` on Linux, with the optional
+`OPSPROOF_LOCAL_DIR` override. Keep tools/caches separate from state, kubeconfigs,
+and unique evidence. Preserve historical receipts at their recorded identities.
+`scripts.paths.read_artifact` resolves the current and retained historical
+locations. Broad Git cleanup can remove local secrets, data, and unique results.
+
+Review [dependency updates](../../.github/dependabot.yml) with the affected
+tests and the corresponding deployment or release guide.

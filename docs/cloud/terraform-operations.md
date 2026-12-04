@@ -1,89 +1,98 @@
-# Terraform preparation and owner-run deployment
+# Terraform validation and execution
 
-The maintained roots are `infra/terraform/state-bootstrap`, `platform`, and
-`public-edge`. The old undeployed single-public-node preparation was replaced;
-its source remains in Git history at `5dddbf6`. Do not use its old commands.
-All roots default paid resources off and pin AWS provider 6.73.0. Locks contain
-HashiCorp-signed Windows/Linux checksums. Tests use `mock_provider`, not AWS.
+The [Terraform directory guide](../../infra/terraform/README.md) maps the three
+state boundaries. Start with the [deployment runbook](owner-deployment-session.md)
+for release, account, cost, and owner approval checks.
 
-## Offline gates
+## Validate without AWS
 
-From the repository root, validate all three roots without initializing a backend:
-
-```sh
+```bash
 uv run --project apps/control-plane --locked python -m scripts.cloud.validate_infrastructure
 ```
 
-This runs native fmt, readonly init, validate and the committed mock tests for
-all three roots. Per-checkout/root data and the shared provider cache stay in the
-external OpsProof local directory. A mock plan is not a deployable cloud plan.
-The earlier raw init commands recreated three provider copies in the checkout.
+This runs native formatting, backend-free locked initialization, validation,
+and the committed mock tests. Each root has separate tool data. The provider
+cache and validation data live outside the checkout.
 
-For owner deployment, use separate per-root `TF_DATA_DIR` directories under
-`<OpsProof local directory>/terraform/deployment/` and the shared external
-`TF_PLUGIN_CACHE_DIR` under `cache/terraform`. Select the matching root before
-each init/plan/apply/destroy. Never share one data directory between roots or reuse
-mock-validation backend metadata for the real backend. State and saved plans
-remain in their explicitly reviewed private locations; tool data is not state.
+## Prepare the private inputs
 
-## Private inputs
+Run from the repository root in Git Bash. Set up `$private` and `AWS_PROFILE`
+from the deployment runbook. Each live root needs its own `TF_DATA_DIR`, separate
+from its state files and validation data:
 
-Use absolute paths to ignored `.runtime/cloud/private/` inputs and saved plans
-when using `-chdir`, avoiding ambiguous relative path interpretation. Never put
-credentials in tfvars/backend files. Providers and S3 backends both restrict the
-approved account. The platform needs actual account/AZs/operator, fresh cost
-approval reference, exact Kubernetes/PostgreSQL versions, all six addon build
-pins, and the reviewed controller IAM policy path. The canonical policy is
-`infra/k8s/cloud/aws-load-balancer-controller-policy.json`; its source/version
-and SHA256 are recorded beside it and match the chart application version.
-The native tests' minimal IAM policy is an offline fixture, never a deployment
-input. Review the official policy's discovery and lifecycle wildcards before
-approving its controller role.
-
-Keep `bootstrap_master_secret_access=false` except the short credential
-bootstrap phase. Initial node creation uses `bootstrap_cni_node_policy=true`;
-remove that temporary node attachment after verifying aws-node Pod Identity.
-These two narrowly scoped follow-up Terraform changes are planned security
-steps in the deployment window, not changes to invent during apply.
-
-## Final owner-operated sequence
-
-1. Complete the pre-cloud checklist, release trust checks and fresh account/cost
-   review. Review both the creation and cleanup procedures. Set a teardown timer.
-2. Review a saved `state-bootstrap` plan, then the owner applies it. This creates
-   only a dedicated encrypted, versioned, public-blocked, TLS-required S3 state
-   bucket. Preserve its local bootstrap state privately; never delete state as
-   a way to bypass an error.
-3. Fill the platform and public-edge `backend.s3.hcl.example` files privately.
-   They use separate state keys, encryption and native S3 `use_lockfile=true`.
-   Use the actual bucket and allowed account, never the placeholders.
-4. Initialize the platform backend, save a real plan, inspect its complete IAM,
-   network and cost diff, and run `scripts.cloud.verify_domainless_plan` on its
-   JSON export. This checker verifies the initial CREATE topology only; it
-   cannot approve IAM, price or authorization. The owner then applies the
-   reviewed saved plan. Capture partial state/resource IDs if apply fails.
-5. Verify two Ready private nodes in different AZs, exact addons, Pod Identity
-   and storage/network behavior. Bootstrap Kubernetes using the companion
-   [runtime procedure](runtime-deployment.md). Revoke temporary master-secret
-   and CNI-node access after their independent positive/negative checks.
-6. Obtain the actual healthy internal ALB listener ARN from that procedure.
-   Bind the public-edge plan to the same account, exact private subnets and
-   VPC Link security group. Review and owner-apply that saved plan last.
-7. Run all live [acceptance and cleanup checks](verification-and-teardown.md).
-   No pre-cloud test can establish real EKS/RDS/ALB runtime acceptance.
-
-Owner command pattern after approval (replace the uppercase absolute paths):
-
-```sh
-terraform -chdir=infra/terraform/platform init -input=false -lockfile=readonly -backend-config=ABSOLUTE_PRIVATE_BACKEND_FILE
-terraform -chdir=infra/terraform/platform plan -input=false -var-file=ABSOLUTE_PRIVATE_TFVARS -out=ABSOLUTE_SAVED_PLAN
-terraform -chdir=infra/terraform/platform show -no-color ABSOLUTE_SAVED_PLAN
-terraform -chdir=infra/terraform/platform show -json ABSOLUTE_SAVED_PLAN > ABSOLUTE_PRIVATE_PLAN_JSON
-python -m scripts.cloud.verify_domainless_plan --plan-json ABSOLUTE_PRIVATE_PLAN_JSON
-# Owner only, after inspecting the exact plan:
-terraform -chdir=infra/terraform/platform apply ABSOLUTE_SAVED_PLAN
+```bash
+artifact_root=$(uv run --project apps/control-plane --locked python -c 'from scripts.paths import local_root; print(local_root())')
+artifact_root=$(cygpath -am "$artifact_root")
+export TF_PLUGIN_CACHE_DIR="$artifact_root/cache/terraform"
+mkdir -p "$TF_PLUGIN_CACHE_DIR"
 ```
 
-There is no Terraform apply in CI. Do not use `-auto-approve`, broad imports,
-force-unlocks or state removal to obtain a green result. Review state ownership
-and actual account resources after any partial failure.
+Prepare these files under `$private`. Keep credentials out of them.
+
+| File | Reviewed inputs |
+| --- | --- |
+| `state-bootstrap.tfvars` | `enable_paid_resources`, `expected_account_id`, a dedicated globally unique `bucket_name`, `approval_reference`, and `approval_acknowledgement`. |
+| `platform.tfvars` | Use the [platform example](../../infra/terraform/platform/terraform.tfvars.example) with the actual account, AZs, operator role and CIDR, versions, cost review and controller policy. |
+| `public-edge.tfvars` | Use the [edge example](../../infra/terraform/public-edge/terraform.tfvars.example) and actual platform outputs after the internal ALB listener is verified. |
+| `platform-backend.s3.hcl`, `public-edge-backend.s3.hcl` | Use the [platform](../../infra/terraform/platform/backend.s3.hcl.example) and [edge](../../infra/terraform/public-edge/backend.s3.hcl.example) examples. Set the approved bucket and account and preserve separate state keys and S3 locking. |
+
+Use `I_APPROVE_TEMPORARY_OPSPROOF_AWS_CHARGES` only after the owner has approved
+the actual account and cost review. Review the
+[ALB controller policy](../../infra/k8s/cloud/aws-load-balancer-controller-policy.json)
+against its pinned source metadata. The Terraform test policy is an offline fixture.
+
+## Create the backend
+
+The bootstrap root creates the dedicated encrypted, versioned, public-blocked
+S3 state bucket. Keep its own state private and local.
+
+```bash
+export TF_DATA_DIR="$artifact_root/terraform/deployment/state-bootstrap"
+mkdir -p "$TF_DATA_DIR"
+bootstrap_state="$private/state-bootstrap.tfstate"
+bootstrap_plan="$private/state-bootstrap.plan"
+terraform -chdir=infra/terraform/state-bootstrap init -input=false -lockfile=readonly
+terraform -chdir=infra/terraform/state-bootstrap plan -input=false \
+  -var-file="$private/state-bootstrap.tfvars" -state="$bootstrap_state" -out="$bootstrap_plan"
+terraform -chdir=infra/terraform/state-bootstrap show -no-color "$bootstrap_plan"
+```
+
+After owner review of that exact plan:
+
+```bash
+terraform -chdir=infra/terraform/state-bootstrap apply -state="$bootstrap_state" "$bootstrap_plan"
+```
+
+## Plan and apply the platform, then the edge
+
+Run each command only after the previous one succeeds. Check the human-readable
+plan before consuming its private JSON export.
+
+```bash
+export TF_DATA_DIR="$artifact_root/terraform/deployment/platform"
+mkdir -p "$TF_DATA_DIR"
+platform_plan="$private/platform.plan"
+platform_json="$private/platform-plan.json"
+terraform -chdir=infra/terraform/platform init -input=false -lockfile=readonly \
+  -backend-config="$private/platform-backend.s3.hcl"
+terraform -chdir=infra/terraform/platform plan -input=false \
+  -var-file="$private/platform.tfvars" -out="$platform_plan"
+terraform -chdir=infra/terraform/platform show -no-color "$platform_plan"
+terraform -chdir=infra/terraform/platform show -json "$platform_plan" > "$platform_json"
+uv run --project apps/control-plane --locked python -m scripts.cloud.verify_domainless_plan \
+  --plan-json "$platform_json"
+```
+
+The topology checker covers initial CREATE topology. Once IAM, network, cost,
+and the full diff are approved, the owner applies the reviewed platform plan
+with `terraform -chdir=infra/terraform/platform apply "$platform_plan"`. After
+the [private runtime](runtime-deployment.md) and internal listener pass, repeat
+backend initialization, plan, inspection, and reviewed apply for `public-edge`
+with its own tool directory and inputs.
+
+Keep direct master-secret access disabled outside credential bootstrap. Remove
+the temporary CNI node policy after verifying Pod Identity and denied node
+privileges. Review a fresh plan for each permission change. Preserve state
+and inventory actual resources after a partial failure. Use
+[teardown](verification-and-teardown.md) for reviewed destroy plans and
+backend removal last.

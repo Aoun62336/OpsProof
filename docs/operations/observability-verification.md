@@ -1,68 +1,94 @@
 # Monitoring and alerting
 
+Use metrics to identify a symptom, then check logs and traces for the affected
+request or job. [Prometheus](../../observability/prometheus.yml) scrapes metrics,
+Alertmanager routes alerts, and the Collector exports logs to Loki and traces
+to Tempo. Grafana provides the dashboards and links between signals.
+
 ## Metrics and alerts
 
-Prometheus scrapes APIs and monitoring components every ten seconds. Kubernetes
-uses per-Pod headless metrics Services with `publishNotReadyAddresses`; missing
-and failed API targets both alert. The ordinary application Service still routes
-only to Ready Pods. Shared PostgreSQL counts/ages use `max`, never a sum across
-observers. Failed database probes publish unknown values and retain the previous
-successful observation timestamp. Counts are jobs/experiments, ages are seconds,
-and freshness/completion timestamps are Unix seconds.
+The Kubernetes metrics Services include unready Pods so Prometheus can observe
+failed API replicas. Application Services route to Ready Pods. Both failed and
+missing metrics targets can alert. Shared PostgreSQL counts and ages use the
+maximum across observers to avoid counting one job more than once. A failed
+database probe reports an unknown value and preserves the last successful
+observation timestamp. Counts are jobs or experiments. Ages are seconds.
+Completion and observation timestamps are Unix seconds.
 
-The initial experimental objectives are: oldest queued work >45 seconds; no
-completion alongside processing older than 60 seconds (demo) or 300 seconds
-(control); HTTP errors >1% with >=100 application requests in five minutes; and
-p95 >1 second with a traffic floor. These are explicit demonstration objectives,
-not a measured production SLO. Health/metrics requests are excluded from HTTP
-quality objectives. Rules separately cover dependencies, partial replicas,
-backend availability, notification failures, Collector rejection and queue pressure.
+| Signal | Threshold or interpretation |
+| --- | --- |
+| Oldest queued work | Above 45 seconds |
+| Work stalled in processing | Processing and time since last completion exceed 60 seconds for demo work or 300 seconds for control work |
+| Application HTTP error ratio | Above 1% with at least 100 application requests over five minutes |
+| Application HTTP p95 | Above 1 second at more than 0.1 requests per second over five minutes |
 
-The Collector has a dedicated bounded persistent queue volume, 256 requests per
-exporter, 120-second retry budget and memory limiter. Persistence covers queued
-exports, not the preceding in-memory batch or unlimited backend outages. All six
-services have bounded storage/resources, nonroot users and read-only roots.
-Kubernetes has startup/liveness/readiness probes and 60-second termination grace.
-Only Prometheus receives a projected, expiring node-metrics identity. Direct
-kubelet TLS verification stays enabled; `nodes/proxy` is not granted.
+The [alert rules](../../observability/alerts.yml) own the exact expressions,
+hold times, and severity. These are demonstration objectives. HTTP objectives
+exclude health and metrics paths. Asynchronous job completion has its own
+measurements. The rules also cover dependencies, partial replica availability,
+telemetry backends, notification failures, and Collector export pressure.
 
-Grafana provisions actual CPU/memory, PVC free space, freshness, progress and
-telemetry-health panels. Reservations are not measured utilization. Loki trace-ID
-metadata links to Tempo; traces link back to logs. W3C trace context is carried
-through both durable outboxes and Redis streams, preserving legacy messages.
-Trace/span and job/run identifiers appear in logs; baggage and credentials are
-not propagated.
+## Trace a job
 
-For Compose, prepare existing credentials and the exact named volume roots once:
+W3C trace context crosses the API, the durable outbox, and Redis Streams.
+For a sampled job, search Loki by its exact job ID, then look up the associated
+trace ID in Tempo in the job's time window. An unsampled job may have a log
+with a trace ID and no retained trace. Treat trace lookup as its own check.
+Control runs have run IDs, and demos have job IDs. Credential values and
+baggage are excluded from propagation.
 
-```sh
-python -m scripts.compose.prepare_observability --storage
+The [AWS evidence](../public/README.md#temporary-aws-deployment) includes a Loki
+completion log and a separate sampled Tempo trace spanning the demo API,
+dispatcher and worker. The alert screenshot captures a configured rule in its
+inactive state. Notification delivery requires a separate firing and receipt.
+
+## Deployment and checks
+
+The Collector has a bounded persistent queue of 256 requests per exporter and
+120 seconds of retries. Persistence covers queued exports. In-memory batches
+can still be lost on process interruption. Telemetry containers use bounded
+resources and storage, nonroot users and read-only roots. Prometheus gets an
+expiring Kubernetes node-metrics identity, with direct kubelet TLS verified.
+
+For Compose, prepare credentials and the named volume roots from the repository
+root. Preparation preserves existing data ownership.
+
+```bash
+uv run --project apps/control-plane --locked python -m scripts.compose.prepare_observability --storage
 ```
 
-This never recursively changes existing data. Compose disables volume copy-up
-so vendor directory ownership cannot override these explicit service UIDs.
-Compose builds Grafana and Tempo from their Dockerfiles under `observability/`.
-The four external images are pinned in `observability/images.lock.json`. Local
-Kubernetes uses the source-built images after the local image builder records
-their provenance. EKS uses the Grafana and Tempo digests from the same reviewed
-release manifest as the application images.
+The [image lock](../../observability/images.lock.json) pins four external images.
+Compose builds Grafana and Tempo from source-controlled Dockerfiles. Kubernetes
+uses the reviewed local or released image IDs. See
+[container security](../engineering/container-security.md) for inventory and
+scan policy, including how the scratch Collector is checked.
 
-Run the independent foreground owner watch during the deployment session with
-explicit loopback Prometheus/Alertmanager forwards. It needs no OpsProof API:
+Use artifacts from the [observability workflow](../../.github/workflows/observability.yml)
+build step to run the same configuration and disposable runtime checks.
 
-```sh
-python -m scripts.platform.watch_observability --watch --duration 300
+```bash
+tempo_id=$(docker image inspect opsproof-tempo:verification --format '{{.Id}}')
+grafana_id=$(docker image inspect opsproof-grafana:verification --format '{{.Id}}')
+fixture_id=$(docker image inspect opsproof-telemetry-fixture:verification --format '{{.Id}}')
+
+uv run --project apps/control-plane --locked python -m scripts.platform.validate_observability \
+  --tempo-image "$tempo_id" --output .runtime/verification/observability-config
+uv run --project apps/control-plane --locked python -m scripts.platform.verify_observability_runtime \
+  --fixture-image "$fixture_id" --grafana-image "$grafana_id" --tempo-image "$tempo_id" \
+  --output .runtime/verification/observability-runtime
 ```
 
-This is an attended session safeguard, not independent 24/7 paging. Unknown or
-stale evidence and unavailable monitoring endpoints return failure. No external
-notification provider or paid service is configured.
+Configuration checks cover pinned binaries, rendered profiles and alert rules.
+Disposable runtime checks use owned containers and volumes to test export,
+query, and webhook delivery. Allow 2 GiB free host RAM for the runtime gate.
 
-Exact pinned binaries, behavioral alert tests and rendered profiles are checked
-by `scripts.platform.validate_observability`. The disposable
-`scripts.platform.verify_observability_runtime` requires exact demo fixture, Grafana and Tempo image IDs,
-uses only owned fixtures/volumes and tests the actual export/query/webhook path.
-The security workflow retains comprehensive raw inventories, SBOMs and policy
-outcomes. It rejects unsupported OS feeds instead of treating missing coverage
-as a clean scan. The exact official scratch Collector has no OS packages;
-its complete Go binary inventory is required instead.
+For an attended deployment, forward Prometheus and Alertmanager to explicit
+loopback ports 19090 and 19093. The independent watch checks both services
+without using the OpsProof API.
+
+```bash
+uv run --project apps/control-plane --locked python -m scripts.platform.watch_observability --watch --duration 300
+```
+
+Unknown or stale evidence and unavailable endpoints fail the watch. It runs
+only while the operator is present and uses no external notification provider.

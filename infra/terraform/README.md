@@ -1,23 +1,19 @@
-# Temporary cloud infrastructure
+# Terraform roots for the temporary AWS profile
 
-Use the three separate state boundaries below. Run commands from the repository
-root. There is no deployment entry point at this directory itself.
+Run from the repository root. Each subdirectory is an independent Terraform
+root with its own state. Start with the
+[AWS deployment runbook](../../docs/cloud/owner-deployment-session.md) and use
+[Terraform operations](../../docs/cloud/terraform-operations.md) for native
+validation, private inputs, initialization, and saved plans.
 
-| Root module | Responsibility |
-|---|---|
-| `state-bootstrap/` | Encrypted, versioned and nonpublic Terraform state bucket |
-| `platform/` | Two private AZ-scoped workers, EKS identity/add-ons, NAT and managed control database |
-| `public-edge/` | Restricted API Gateway routes and VPC Link to the actual private ALB |
+| Root | State and responsibility |
+| --- | --- |
+| `state-bootstrap/` | Private local state for the encrypted, versioned, public-blocked backend bucket. Apply first and destroy last. |
+| `platform/` | Its own S3 state key for VPC, two zonal NAT gateways, private managed EKS nodes, identity, add-ons, security groups, and private Single-AZ RDS. |
+| `public-edge/` | Its own S3 state key for API Gateway and VPC Link. Apply after the internal ALB listener is healthy. Destroy before the platform. |
 
-Each root defaults paid resources off, checks the intended account and requires
-explicit owner approval. AWS provider 6.73.0 is locked. Platform files separate
-networking, cluster, identity, database and edge security responsibilities. The
-state boundaries reflect deployment dependencies rather than milestone numbers.
-
-The earlier single-public-node preparation was never deployed and is retired.
-Its full history remains in baseline `5dddbf6`. Existing local Kubernetes, Helm,
-ledger and runtime evidence paths remain intact. No live Terraform state was
-migrated or changed during this source integration.
-
-See [cloud readiness](../../docs/cloud/readiness.md) and
-[Terraform operations](../../docs/cloud/terraform-operations.md).
+All roots default paid resources off and pin AWS provider 6.73.0. The checked-in
+tests use mocked AWS providers. The
+[cloud profile](../../docs/cloud/readiness.md) explains deployment limits and
+the [teardown guide](../../docs/cloud/verification-and-teardown.md) covers
+controller-created resources and exact-identity absence checks.

@@ -1,92 +1,84 @@
 # OpsProof
 
-OpsProof investigates incidents, runs controlled reliability trials, and verifies
-recovery for explicitly managed Kubernetes workloads. Its authenticated operator
-console shows operational evidence and recovery outcomes.
+A dashboard can show that a queue is draining while an individual job is still
+stuck. OpsProof is a reliability operations workspace that lets an operator
+trace work through a system, run a controlled experiment, and check the outcome
+against the exact jobs involved.
 
-On December 2, 2026, a temporary AWS deployment ran on EKS with Single-AZ
-PostgreSQL on RDS. The deployment verified job processing and the telemetry
-path through the API, dispatcher, and worker. After teardown, an independent
-audit verified that all 59 recorded deployment resource identities were absent.
-[View the deployment evidence](docs/public/README.md#temporary-aws-deployment).
+The system combines a durable demo workload with a separate control plane.
+The operator console shows what was observed, what was approved, and whether
+an independent worker verified the result. Recovery is limited to documented
+actions on the local demo target.
 
-## Getting started
+![OpsProof Queue Burst result on temporary EKS showing five submitted jobs and five verified completions](docs/public/screenshots/aws/queue-burst-verification.png)
 
-- [Run OpsProof locally](docs/operations/local-platform.md) using the local Kubernetes guide.
-- [Read the system design](docs/architecture/system.md) for service boundaries and recovery flow.
-- [Prepare an AWS deployment](docs/cloud/owner-deployment-session.md) using the owner runbook.
+*Temporary AWS deployment, December 2, 2026. The Queue Burst experiment recorded
+five submitted jobs, five verified completions, and zero failures.*
+[See the AWS captures and teardown results](docs/public/README.md#temporary-aws-deployment).
 
-## Architecture
+## How it works
 
-| Component | Responsibility |
-|---|---|
-| `apps/control-plane/` | Authenticated API, durable ledger, investigation, restricted action and independent verification processes |
-| `apps/demo-workload/` | Independent API, PostgreSQL job state, Redis Streams dispatcher and fenced worker |
-| `apps/web/` | React and TypeScript operator console, operational cards and read-only trial evidence |
-| `apps/edge-proof/` | Isolated public AWS ingress probe serving a static page and health endpoint |
-| `infra/helm/` | Application and dependency deployment profiles |
-| `infra/k8s/` | Namespaces, network boundaries, recovery RBAC and local platform settings |
-| `infra/terraform/` | Separate state bootstrap, private platform and read-only public edge roots; disabled by default |
-| `observability/` | Prometheus, Grafana, Alertmanager, OpenTelemetry, Loki and Tempo configuration |
-| `scripts/platform/` | Local bootstrap, GitOps, gateway, deployment and platform verification |
-| `scripts/reliability/` | Bounded trials, evidence, source/image/database verification and capacity/cost analysis |
-| `scripts/cloud/` | Cloud preparation, release, credential/bootstrap, inventory, validation and sanitized replay tools |
-| `benchmarks/` | Versioned AI fixtures and bounded k6 load definitions |
+```mermaid
+flowchart LR
+  OP[Operator console] --> CP[Control plane]
+  CP --> API[Demo job API]
+  API --> OUT[Durable outbox]
+  OUT --> QUEUE[Redis Streams]
+  QUEUE --> WORK[Demo worker]
+  WORK --> DB[(PostgreSQL job state)]
+  VERIFY[Independent evidence worker] --> API
+  VERIFY --> RESULT[Recorded verification outcome]
+  RESULT --> OP
+```
 
-The demo and control services have separate databases and queues. The API does
-not hold Kubernetes mutation credentials. Recovery uses explicit approval,
-restricted workers, durable ownership and independently verified postconditions.
-See [repository structure and compatibility](docs/engineering/repository-structure.md).
+- **Durable jobs.** The API commits each job with its outbox entry. A dispatcher
+  publishes it, and a worker uses a database lease to complete it. Verification
+  can query the job ID even after processing moves between workers.
+- **Controlled recovery.** The local operator reviews fresh evidence and
+  explicitly approves a supported action. The action worker executes within its
+  configured scope. A separate process checks the postconditions.
+- **Observable behavior.** Prometheus measures service and queue health.
+  Loki and Tempo let an operator follow a sampled job across the API, dispatcher,
+  and worker. The console also exposes readiness, configuration, and evidence.
+
+See the [system architecture](docs/architecture/system.md) for service boundaries,
+the request path, and the recovery contract.
+
+## Where to start
+
+| Goal | Start here |
+| --- | --- |
+| Inspect the results | [Public evidence](docs/public/README.md) and [local measurements](docs/public/README.md#local-results-and-screenshots) |
+| Run a local instance | [Local Kubernetes setup](docs/operations/local-platform.md) and [operating runbook](docs/operations/local-runbook.md) |
+| Understand recovery and testing | [Investigation and recovery](docs/operations/investigation-and-recovery.md), [reliability verification](docs/operations/reliability-verification.md), and [monitoring](docs/operations/observability-verification.md) |
+| Develop or review changes | [Developer setup and repository map](docs/engineering/repository-structure.md) |
+| Reproduce the AWS environment | [Cloud readiness](docs/cloud/readiness.md) and [owner deployment runbook](docs/cloud/owner-deployment-session.md) |
 
 ## Development and verification
 
-Use Python 3.14, the project's pinned uv version, Node.js 24 and the committed
-Python and npm lockfiles. Each Python application builds independently.
+From the repository root, use Python 3.14, uv 0.13.7, Node.js 24, and the
+committed lockfiles. Install Helm for the chart checks in the source gate.
 
-```sh
+```bash
 uv sync --project apps/control-plane --locked
 uv sync --project apps/demo-workload --locked
 npm --prefix apps/web ci
-
-uv run --project apps/control-plane --locked python -m pytest apps/control-plane/tests scripts/platform/tests scripts/reliability/tests scripts/cloud/tests -q
-uv run --project apps/demo-workload --locked python -m pytest apps/demo-workload/tests -q
-uv run --project apps/control-plane --locked ruff check apps/control-plane
-uv run --project apps/demo-workload --locked ruff check apps/demo-workload
-uv run --project apps/control-plane --locked ruff check --config apps/control-plane/pyproject.toml scripts conftest.py
-npm --prefix apps/web run lint
-npm --prefix apps/web run test
-npm --prefix apps/web run build
+uv run --project apps/control-plane --locked python -m scripts.reliability.validate_source
 ```
 
-On Windows, the aggregated source gate is
-`uv run --project apps/control-plane --locked python -m scripts.reliability.validate_source`.
-It records commands, exit codes and source hashes in ignored local runtime evidence.
-The pinned native secret scanner must already be installed as documented by the
-platform security tooling. CI runs its Linux counterpart.
+The source gate checks the Python applications, web build, rendered charts,
+and secret patterns. The [developer guide](docs/engineering/repository-structure.md)
+links to separate SQL, container, and infrastructure checks.
 
-SQL tests intentionally skip without an explicitly disposable database. Run
-`uv run --project apps/control-plane --locked python -m scripts.reliability.validate_postgres --browser`
-to create an owned local PostgreSQL container, test migration preservation,
-concurrency, permissions and authenticated browser access, then remove that
-container. This does not start Kubernetes or use provider keys.
+## Deployment profiles
 
-## Local operation
+| Profile | Operating boundary |
+| --- | --- |
+| Compose | Local job processing, telemetry, and a bounded worker hold and resume |
+| Local Kubernetes | Scoped worker restore, canary abort and rollback, and controlled reliability trials |
+| Temporary AWS | Private console on EKS, read-only workload runbooks, Single-AZ control PostgreSQL, and a separate public static ingress probe |
 
-Start only the components needed for the current task. Keep `.env`, API keys,
-kubeconfigs, database state and raw operational evidence private.
-
-- [Local platform](docs/operations/local-platform.md) and [runbook](docs/operations/local-runbook.md)
-- [GitOps ownership](docs/operations/gitops.md) and [gateway](docs/operations/gateway.md)
-- [Investigation and recovery](docs/operations/investigation-and-recovery.md)
-- [Reliability trials and verification](docs/operations/reliability-verification.md)
-- [Scenario catalog](docs/operations/scenario-catalog.md)
-- [Monitoring and alerting](docs/operations/observability-verification.md)
-- [Worker shutdown](docs/operations/worker-shutdown.md)
-
-## Deployment status
-
-The temporary AWS environment has been torn down. For a future deployment, see
-[cloud readiness](docs/cloud/readiness.md) for current-session prerequisites and
-acceptance checks. Runtime AI is disabled. The
-[advisory decision](docs/engineering/advisory-evaluation.md) records its
-qualification scope.
+The AWS environment was torn down after verification. The teardown audit
+confirmed the absence or termination of all 59 recorded deployment resource
+identities. Future deployments use the [current release and readiness gates](docs/cloud/readiness.md).
+[Runtime advisory AI](docs/engineering/advisory-evaluation.md) is disabled.

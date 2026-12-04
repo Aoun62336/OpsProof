@@ -1,9 +1,9 @@
 # Cloud acceptance, evidence and teardown
 
-Live AWS acceptance requires verification against the deployed resources. Only the owner-run temporary AWS
-window can prove EKS addons/Pod Identity, private RDS connectivity and TLS, EBS/CNI,
-private ALB, VPC Link/API Gateway, actual image pulls and complete teardown.
-Keep exact commands, timestamps, exit codes and source/image identities.
+Use this checklist during a new temporary AWS run. Keep the exact commands,
+UTC times, exit codes, source commit, release manifest, and resource identities.
+For past observations see the [deployment evidence](../public/README.md#temporary-aws-deployment).
+Record each check as passed, failed, blocked, or outside the approved scope.
 
 ## Live acceptance
 
@@ -32,7 +32,7 @@ Keep exact commands, timestamps, exit codes and source/image identities.
   POST and `/api/` are rejected. ALB must be internal with healthy target groups;
   no operator/API credentials may reach this edge.
 
-Screenshots should show the project architecture/status, private node placement,
+For approved captures, show private node placement,
 RDS encryption and Single-AZ placement, healthy controller/addon views, operator pages, metrics,
 logs/traces, Argo synchronization, bounded scaling and the read-only HTTPS edge.
 Hide account IDs, endpoints that should remain private, cookies and every Secret.
@@ -65,7 +65,7 @@ A precise service-specific absence code is required. Access denied, timeout,
 unparsed errors and pending deletion stay unverified/present. Never accept a
 message merely containing the word NotFound as cleanup evidence.
 
-## Owner-run teardown order
+## Tear down in dependency order
 
 1. Stop tests/submissions. Preserve sanitized evidence and private state exports;
    record resource IDs. Suspend automated Argo reconciliation before removals.
@@ -94,7 +94,7 @@ message merely containing the word NotFound as cleanup evidence.
    Regions and untagged leftovers. Reconcile Billing/Cost Explorer after charges
    settle. Neither Terraform destroy nor an immediate dashboard proves a zero bill.
 
-On partial failure, preserve state and capture actual objects immediately. Use
-account-checked, exact-identity recovery/deletion steps with the owner; do not
-blindly repeat broad deletion commands. Final status is PASSED, FAILED or BLOCKED
-with remaining resources/checks listed explicitly, never inferred from local tests.
+On partial failure, preserve state and capture actual objects immediately. Resume
+only after checking their ownership and dependencies against the approved account.
+Close the run with explicit results and a list of anything retained or unverified.
+Record settled cost and credits separately from exact-identity absence.

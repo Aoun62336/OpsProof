@@ -1,85 +1,77 @@
-# Identity, account preflight and cost review
+# AWS identity, preflight, and cost
 
-Implementation is approved. AWS provisioning, image/site publication and model
-requests are separate owner gates. No script in this guide has been run against
-an AWS account during pre-cloud implementation.
+Use the approved deployment role in the intended account. A named profile tells
+the AWS CLI how to obtain short-lived credentials and which region to use.
+Use `opsproof-cloud` for deployment and read-only verification. The EKS worker
+and controller Pod Identity roles are separate from that operator identity.
+GitHub Container Registry publication uses GitHub credentials and needs no
+AWS deployment role.
 
-## Identity
+## Browser sign-in and role assumption
 
-Use a dedicated short-lived operator role and named profile `opsproof-cloud`.
-Prefer IAM Identity Center/SSO; do not create long-lived root access keys. The
-role needs the reviewed Terraform bootstrap permissions and EKS access entry.
-The EKS worker role and controller Pod Identity roles are separate identities.
-GHCR publication uses GitHub's package token and has no AWS deployment role.
+The AWS exercise used an AWS CLI browser login into a source profile and role
+assumption through the deployment profile. Use AWS CLI v2.32.0 or newer for
+`aws login`, an authorized non-root source identity, and a deployment role
+whose trust and identity policies the account owner has reviewed. For console
+login, AWS documents the `SignInLocalDevelopmentAccess` policy. Role trust and
+permission to call `sts:AssumeRole` are separate requirements.
 
-Owner setup and read-only checks:
+Run in Git Bash. Set the actual role ARN for the reviewed account:
 
-```sh
-aws configure sso --profile opsproof-cloud
-aws sso login --profile opsproof-cloud
-aws sts get-caller-identity --profile opsproof-cloud
+```bash
+role_arn='REPLACE_WITH_APPROVED_ROLE_ARN'
+aws configure set region ap-south-1 --profile opsproof-console
+aws login --profile opsproof-console
+aws configure set role_arn "$role_arn" --profile opsproof-cloud
+aws configure set source_profile opsproof-console --profile opsproof-cloud
+aws configure set region ap-south-1 --profile opsproof-cloud
+aws sts get-caller-identity --profile opsproof-cloud --no-cli-pager
 aws configure get region --profile opsproof-cloud
 ```
 
-Confirm the exact account, operator role ARN, Mumbai region, two distinct
-available AZs, current public IPv4 `/32`, EC2 vCPU quota, two `m7i-flex.large`
-offerings, and RDS `db.t4g.micro` Single-AZ PostgreSQL 18 minor availability.
-Capture these facts privately; never substitute the native test fixtures.
-For the selected Kubernetes version, query `eks describe-addon-versions` for
-`eks-pod-identity-agent`, `vpc-cni`, `kube-proxy`, `coredns`,
-`aws-ebs-csi-driver`, and `metrics-server`. Inspect `describe-addon-configuration`
-for each selected exact build. Check AL2023/x86_64 compatibility. Kubernetes 1.37 is
-the deployment target. Confirm standard support and the six exact addon builds
-through the AWS preflight. The Helm and schema checks cover Kubernetes 1.37.1.
-Validate controller startup, GitOps sync, and Redis Streams scaling during runtime
-acceptance. KEDA 2.21 lists upstream tests through Kubernetes 1.36.
+The STS account must match the reviewed account, the caller ARN must represent
+the intended assumed role, and the region must be `ap-south-1`. Stop if the
+profile resolves to a source IAM user or another account. Obtain the IAM role
+ARN from the account owner. An STS session ARN is an identity receipt.
 
-## Cost
+If the account uses IAM Identity Center, configure the named deployment profile
+with `aws configure sso --profile opsproof-cloud` and authenticate with
+`aws sso login --profile opsproof-cloud`. Use the assigned permission set and
+repeat the same identity and region checks.
 
-The proposed envelope is at most 12 hours, a $15 operating allocation and $25
-reserve within a $40 gross ceiling. These are review limits, not authorization,
-a guarantee of free credit coverage or an automatic spending cap. Budget alerts
-and Cost Explorer can lag; assign an owner and teardown timer before creation.
+## Regional and account preflight
 
-Copy `docs/cloud/cost-input.example.json` into `.runtime/cloud/private/`.
-Populate all 17 categories with current Mumbai/account pricing and measured or
-conservative usage. Hourly quantities must include exactly two worker nodes,
-one EKS cluster, two NAT gateways and their two public IPv4 addresses, one
-ALB and one Single-AZ RDS instance. Use Single-AZ rates for compute and gp3 storage. Quote storage in hourly equivalents
-or explicitly bounded flat allowances; include root disks, telemetry PVCs,
-snapshots/backups, NAT data, cross-AZ transfer, public IPv4, Secrets Manager,
-API Gateway, logs, S3 state versions, internet egress, taxes and teardown delays.
-The current monitoring renderer requests six separate 1 GiB PVCs, including the
-Collector's persistent queue. Include all six and their provisioning minimums in
-the EBS estimate, as well as application PVCs and worker root volumes. Recompute
-from the actual rendered manifests and saved plans; no fresh price is assumed.
-Verify each service's credit applicability in the account; do not assume credits
-cover everything or subtract guessed credits from gross cost.
+Confirm two available Mumbai Availability Zones, the planned worker instance type
+and EC2 vCPU quota, and the account's service restrictions. Check the exact
+Kubernetes version, six EKS add-on builds and their configuration schemas, and
+orderable Single-AZ PostgreSQL for the selected instance class and storage.
+Use the [deployment runbook](owner-deployment-session.md#check-account-and-regional-offerings)
+for CLI checks. Capture outcomes privately. Check that the operator's current
+public IPv4 CIDR and the role match the Terraform inputs.
 
-```sh
-python -m scripts.cloud.cost_envelope \
+## Review the cost envelope
+
+Copy [the input example](cost-input.example.json) to
+`.runtime/cloud/private/cost-input.json` after checking for an existing file.
+Populate all 17 categories with current account and regional quotes. Include
+two workers, two zonal NAT gateways and their public IPv4s, EKS, RDS, ALB, all
+application and telemetry storage, data transfer, logs, snapshots, state storage,
+and downstream charges. The telemetry renderer requests six 1 GiB PVCs. Allow
+for teardown time and any retained resources. Confirm eligible service credits
+separately from gross cost.
+
+```bash
+uv run --project apps/control-plane --locked python -m scripts.cloud.cost_envelope \
   --input .runtime/cloud/private/cost-input.json \
   --output .runtime/cloud/cost-review.json
 ```
 
-Quotes expire after 24 hours. `REVIEW_ONLY` means the arithmetic fits the
-proposed allocation; it never authorizes apply. Over-budget, incomplete, stale,
-nonfinite, negative and understated core quantities are rejected or blocked.
-Reprice immediately before the owner approves the actual saved plans.
+The checker requires fresh quotes and evaluates the reviewed 12-hour envelope.
+`REVIEW_ONLY` confirms the input arithmetic fits the configured limits.
+An owner still reviews the actual saved plans and sets a teardown deadline.
+Budget alerts can lag and do not stop AWS usage. Compare posted cost with
+credits after billing settles.
 
-## Reviewed boundaries
-
-Two private workers across two AZs use their own zone's NAT gateway. This keeps
-internet egress available to the surviving zone if the other zone loses its gateway.
-The temporary Single-AZ RDS instance has no standby. EBS-backed demo databases, Redis
-and the bounded monitoring services are single-replica demonstrations.
-The internal ALB's connection to the static edge is private HTTP; public API
-Gateway access has managed HTTPS. This is not end-to-end TLS or a claim of
-production high availability. The standard VPC CNI policy mode also has a Pod
-startup policy-programming window; verify policy activation before security
-acceptance and do not describe it as strict startup deny.
-
-Official references: [EKS versions](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html),
-[metrics server](https://docs.aws.amazon.com/eks/latest/userguide/metrics-server.html),
-[VPC CNI policy modes](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html),
-[AWS pricing](https://aws.amazon.com/pricing/).
+[CLI browser login](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sign-in.html),
+[CLI role profiles](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-role.html),
+and [AWS pricing](https://aws.amazon.com/pricing/).

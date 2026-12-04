@@ -1,83 +1,79 @@
 # Local AWS Emulator rehearsal
 
-The local rehearsal passed on 16 November 2026 using AWS Emulator 1.0.385 and
-34 loopback SDK requests. No real AWS request, Terraform apply or model call
-was made. The original Kubernetes cluster stayed stopped. The owned emulator
-container and generated session credentials were removed.
+The retained rehearsal used AWS Emulator 1.0.385 and ran 34 loopback SDK
+requests. The owned emulator container and generated session credentials were
+removed. The rehearsal made no real AWS or model requests.
 
 ## What was tested
 
-- Actual Secrets Manager helpers created two tagged application/migration
-  credentials, resumed them without password rotation, and deleted them.
-- S3 versioned object round-trip and a rejected conditional lock collision.
-- Cleanup of all emulated objects and private session files.
-- Endpoint guards reject external hosts, plaintext and unexpected ports.
+- Secrets Manager helpers created tagged application and migration credentials,
+  resumed with the existing passwords, and requested deletion.
+- S3 round-tripped a versioned object and rejected a conflicting conditional lock.
+- Cleanup verified absence of emulated objects and removed private session files.
+- Endpoint guards rejected external hosts, plaintext, and unexpected ports.
 
-This tests API serialization and application reconciliation. It does not prove
-Terraform deployment, IAM, bucket policies, EKS, RDS connectivity, network controls,
-service quotas or billing. AWS explicitly excludes security assurance from the
-emulator; see [AWS security guidance](https://docs.aws.amazon.com/emulator/latest/userguide/security.html).
+The rehearsal covers API client behavior and reconciliation. Test IAM, EKS,
+RDS, Terraform state, networking, and quotas in the actual deployment
+environment. See [AWS Emulator security guidance](https://docs.aws.amazon.com/emulator/latest/userguide/security.html).
 
 ## Reproduce only when needed
 
-The reviewed package, base image, SDK versions, hashes and publisher fingerprint
-are in `infra/emulator/toolchain.json`. Download only those exact versions.
-Never use real AWS credentials, the operator profile or real customer data.
-The runner strips provider/AWS environment variables, uses fresh local credentials
-and CA verification, disables telemetry/retries/proxies, limits local SDK requests
-to 100 and accepts only `https://127.0.0.1:9297`.
+Use Git Bash from the repository root with Docker, jq, curl and GnuPG. The
+[toolchain lock](../../infra/emulator/toolchain.json) pins the package, publisher
+fingerprint, platform, base image and SDK. Use an isolated download directory
+and a build context containing only the verified RPM and Dockerfile.
 
-PowerShell, from the repository root, with Docker running:
+```bash
+(
+  set -euo pipefail
+  lock=infra/emulator/toolchain.json
+  package=$(mktemp -d)
+  mkdir -p "$package/context" "$package/gnupg"
 
-```powershell
-$artifactRoot = uv run --project apps/control-plane --locked python -c 'from scripts.paths import local_root; print(local_root())'
-$package = Join-Path $artifactRoot 'tools/aws-emulator/1.0.385/package'
-New-Item -ItemType Directory -Force $package | Out-Null
-$lock = Get-Content infra/emulator/toolchain.json -Raw | ConvertFrom-Json
-Invoke-WebRequest $lock.package.source -OutFile "$package/aws-emulator.rpm"
-Invoke-WebRequest $lock.signature.source -OutFile "$package/aws-emulator.rpm.sig"
-Invoke-WebRequest 'https://downloads.aws.com/keys/gpg/current.asc' -OutFile "$package/aws-publishing.asc"
-if ((Get-FileHash "$package/aws-emulator.rpm" -Algorithm SHA256).Hash.ToLowerInvariant() -ne $lock.package.sha256) { throw 'Package hash mismatch' }
-if ((Get-FileHash "$package/aws-emulator.rpm.sig" -Algorithm SHA256).Hash.ToLowerInvariant() -ne $lock.signature.sha256) { throw 'Signature hash mismatch' }
+  curl --fail --location "$(jq -erj '.package.source' "$lock")" \
+    --output "$package/context/aws-emulator.rpm"
+  curl --fail --location "$(jq -erj '.signature.source' "$lock")" \
+    --output "$package/aws-emulator.rpm.sig"
+  curl --fail --location https://downloads.aws.com/keys/gpg/current.asc \
+    --output "$package/aws-publishing.asc"
+
+  printf '%s  %s\n' "$(jq -erj '.package.sha256' "$lock")" \
+    "$package/context/aws-emulator.rpm" | sha256sum -c -
+  printf '%s  %s\n' "$(jq -erj '.signature.sha256' "$lock")" \
+    "$package/aws-emulator.rpm.sig" | sha256sum -c -
+
+  gpg --homedir "$package/gnupg" --import "$package/aws-publishing.asc"
+  gpg --homedir "$package/gnupg" --fingerprint
+  gpg --homedir "$package/gnupg" --status-fd 1 \
+    --verify "$package/aws-emulator.rpm.sig" "$package/context/aws-emulator.rpm" \
+    > "$package/signature-status.txt"
+  fingerprint=$(jq -erj '.publisher_fingerprint' "$lock")
+  awk -v expected="$fingerprint" '
+    $1 == "[GNUPG:]" && $2 == "VALIDSIG" && ($3 == expected || $NF == expected) { valid = 1 }
+    END { exit !valid }
+  ' "$package/signature-status.txt"
+
+  cp infra/emulator/Dockerfile "$package/context/Dockerfile"
+  docker build --platform linux/amd64 -t opsproof-emulator:1.0.385 "$package/context"
+)
 ```
 
-With GnuPG available, use a dedicated keyring (Git for Windows also supplies
-`C:/Program Files/Git/usr/bin/gpg.exe`). From the package directory, run:
+Both hashes, the signature, and the pinned fingerprint must match before the
+build. The package and signing-key procedure follow
+[AWS Linux installation guidance](https://docs.aws.amazon.com/emulator/latest/userguide/getting-started-linux.html).
 
-```sh
-mkdir gnupg
-gpg --homedir ./gnupg --import aws-publishing.asc
-gpg --homedir ./gnupg --fingerprint ssm-publishing@amazon.com
-gpg --homedir ./gnupg --status-fd 1 --verify aws-emulator.rpm.sig aws-emulator.rpm
+```bash
+uv run --project apps/control-plane --locked --with boto3==1.44.3 --with botocore==1.44.3 \
+  python -m scripts.cloud.validate_emulator --execute
 ```
 
-Require fingerprint `98BCF336A3BE53B734E967C52E5BF49BD940F624`, a good signature,
-and matching VALIDSIG fingerprint before building. Stop on a mismatch. These
-follow [AWS package verification](https://docs.aws.amazon.com/emulator/latest/userguide/getting-started-linux.html).
-Use an empty dedicated directory when reproducing; preserve earlier receipts.
+The runner uses only `https://127.0.0.1:9297`, an isolated CA, generated session
+credentials, and bounded SDK requests. Its container is nonroot and read-only,
+with a private session mount and no Docker socket. Keep Terraform pointed at its
+intended deployment environment.
 
-Back at the repository root:
-
-```powershell
-Copy-Item infra/emulator/Dockerfile "$package/Dockerfile"
-docker build --platform linux/amd64 -t opsproof-emulator:1.0.385 $package
-uv run --project apps/control-plane --locked --with boto3==1.44.3 --with botocore==1.44.3 python -m scripts.cloud.validate_emulator --execute
-```
-
-The dedicated build directory should contain only the public package, signature,
-public key, Dockerfile and verification receipts/keyring; add a `.dockerignore`
-allowing only Dockerfile and aws-emulator.rpm to the context. The runtime is
-nonroot/read-only with a private session bind, 2 GiB/one CPU and loopback-only
-port publication. It mounts neither real AWS files nor the Docker socket.
-Do not point Terraform's actual platform provider at this emulator.
-
-Retained proof: `.runtime/verification/cloud/emulator/package/signature-verification.json`
-and `.runtime/verification/cloud/emulator/run-8c682ff080704a839a992d32bc5472f4/result.json`.
-A failed earlier asynchronous deletion attempt is also retained; the passing run
-uses bounded deletion polling and preserves unknown outcomes as failures.
-
-The old package/signature receipts are preserved in the private external archive;
-`scripts.paths.read_artifact` resolves their original `.runtime` locators. The SDK
-is installed by the explicit pinned `uv run` command above; no checked-out SDK
-virtual environment is required. Do not rerun a completed rehearsal just to
-recreate caches.
+Private receipts are preserved at their original
+`.runtime/verification/cloud/emulator/` locators. See
+[artifact retention](../engineering/repository-structure.md#generated-files-and-retention)
+for how historical records are resolved. Earlier failed deletion receipts retain
+their original outcomes. Use the current result to check the emulator's cleanup.
