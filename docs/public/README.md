@@ -1,11 +1,11 @@
 # Public evidence
 
-Start with the [AWS deployment](#temporary-aws-deployment) for a visual record
-of the temporary environment. The [local results](#local-results-and-screenshots)
+Start with [AWS EKS deployment verification](#aws-eks-deployment-verification) for
+architecture, application, observability, and teardown evidence. The [local results](#local-results-and-screenshots)
 show recovery and scaling under a controlled load. Each result applies to the
 run and environment described with it.
 
-## Temporary AWS deployment
+## AWS EKS deployment verification
 
 On December 2, 2026, OpsProof ran on EKS in Mumbai (`ap-south-1`) with two
 managed node groups and a Single-AZ PostgreSQL database for the control plane.
@@ -17,7 +17,7 @@ for the service and network boundaries.
 | --- | --- |
 | [EKS node groups](screenshots/aws/eks-node-groups.png) | Two active managed node groups with one desired node each. |
 | [Worker readiness](screenshots/aws/worker-readiness.png) | One ready worker out of one requested, dependency readiness, and observation freshness in the private console. |
-| [Runbooks](screenshots/aws/read-only-runbooks.png) | The temporary EKS profile displayed workload observations with recovery actions disabled. |
+| [Runbooks](screenshots/aws/read-only-runbooks.png) | The operator console displayed workload observations with recovery actions disabled. |
 | [Queue Burst](screenshots/aws/queue-burst-verification.png) | The control plane recorded five submitted jobs, five verified completions, and zero failures. |
 | [Loki completion log](screenshots/aws/loki-job-completion.png) | A worker completion message located by its demo job ID. |
 | [Tempo trace](screenshots/aws/tempo-job-trace.png) | A separate sampled job produced seven spans across the API, dispatcher, and worker. |
@@ -39,10 +39,10 @@ platform, and 5 in the state bootstrap. The post-destroy audit completed at
 Terraform reports resources tracked in state. The separate audit checks recorded
 AWS identities. Worker instances were verified terminated, and the RDS checks
 found zero matching snapshots and retained automated backups. The audit covers
-the temporary deployment. Account-level IAM setup and settled billing are
+the recorded deployment. Account-level IAM setup and settled billing are
 reviewed separately. See the [verification and teardown procedure](../cloud/verification-and-teardown.md).
 
-The cloud worker observation stayed at one replica. No cloud scaling comparison
+The EKS worker observation stayed at one replica. No cloud scaling comparison
 was measured in that deployment. The [deployment summary](aws-deployment.json)
 records the historical deployment and its teardown audit.
 
@@ -105,7 +105,7 @@ matched by hash and 20 passing view and viewport checks.
 
 `cases.json` contains one sanitized historical local trial for each of the six
 scenario classes. Use [the static preview](../engineering/release.md#static-publication)
-to browse the records with their evidence. GitHub Pages publication requires
+to browse the reviewer workspace without signing in. GitHub Pages publication requires
 separate approval.
 It records actual independent receipt digests, tested source-tree hashes and
 uncommitted-source status. It makes no current-cloud or AI qualification claim.

@@ -14,7 +14,7 @@ resume credential. Advisory model output has no operation authority.
 Compose supports a bounded worker hold and resume. The
 [local Kubernetes runbook](local-runbook.md#restricted-recovery) covers restoring
 the supported worker from zero to one. The
-[temporary EKS profile](../cloud/runtime-deployment.md) supports workload
+[AWS EKS profile](../cloud/runtime-deployment.md) supports workload
 observation with both recovery mechanisms disabled.
 
 ## Evidence and incident semantics
@@ -47,7 +47,7 @@ allows the proposal, the operator enters `APPROVE DEMO WORKER RESUME` within
 
 Independent verification checks that the hold was removed, each linked job
 completed, the experiment succeeded, and the incident resolved after the action.
-Conclusive failure is recorded as failed. Uncertain proof is indeterminate.
+Conclusive failure is recorded as failed. An unverifiable outcome is indeterminate.
 Keep terminal outcomes intact and investigate uncertainty before a new proposal.
 
 ## Compose procedure

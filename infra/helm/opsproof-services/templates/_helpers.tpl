@@ -9,17 +9,17 @@
 {{- fail "Cloud RDS cannot enable local trial execution" -}}
 {{- end -}}
 {{- if and (eq .Values.environment "temporary-eks") (or .Values.recoveryEnabled .Values.kubernetesRecoveryEnabled .Values.m6.armEnabled .Values.m6.trialWorkerEnabled) -}}
-{{- fail "Temporary EKS cannot enable local recovery or trial execution" -}}
+{{- fail "AWS EKS requires local recovery and trial execution to be disabled" -}}
 {{- end -}}
 {{- if and (eq .Values.environment "temporary-eks") (or (empty .Values.image.digest) (not .Values.redisTls.enabled) (and (eq .Values.component "control") (not .Values.controlRdsTls.enabled))) -}}
-{{- fail "Temporary EKS requires immutable images, Redis TLS and control RDS TLS" -}}
+{{- fail "AWS EKS requires immutable images, Redis TLS and control RDS TLS" -}}
 {{- end -}}
 {{- $_ := required "image.repository must be set" .Values.image.repository -}}
 {{- if and .Values.m6DependencyProbeEnabled (ne .Values.component "demo") -}}
-{{- fail "M6 dependency probe is only valid for demo" -}}
+{{- fail "Dependency probe requires the job processing workload" -}}
 {{- end -}}
 {{- if and .Values.m6.enabled .Values.aiEnabled -}}
-{{- fail "Local M6 does not permit model calls" -}}
+{{- fail "The local trial profile requires model calls to be disabled" -}}
 {{- end -}}
 {{- if .Values.image.digest -}}
 {{- if not (regexMatch "^sha256:[a-f0-9]{64}$" .Values.image.digest) -}}
@@ -37,22 +37,22 @@
 {{- end -}}
 {{- end -}}
 {{- if and (or .Values.m6.enabled .Values.m6.armEnabled .Values.m6.trialWorkerEnabled .Values.m6.reuseEnabled) (ne .Values.component "control") -}}
-{{- fail "M6 ledger is only valid for control component" -}}
+{{- fail "Trial ledger requires the control plane component" -}}
 {{- end -}}
 {{- if and .Values.m6.reuseEnabled (not .Values.m6.enabled) -}}
-{{- fail "M6 reuse requires enabled ledger" -}}
+{{- fail "Secondary workload observation requires the trial ledger" -}}
 {{- end -}}
 {{- if and .Values.m6.armEnabled (not .Values.m6.trialWorkerEnabled) -}}
-{{- fail "M6 arming requires the dedicated trial worker" -}}
+{{- fail "Trial arming requires the dedicated coordinator" -}}
 {{- end -}}
 {{- if and .Values.m6.trialWorkerEnabled (or (ne .Values.component "control") (not .Values.m6.enabled)) -}}
-{{- fail "M6 trial worker requires enabled control component" -}}
+{{- fail "Trial coordinator requires the control plane component" -}}
 {{- end -}}
 {{- if and .Values.worker.recoveryManaged .Values.autoscaling.keda.enabled -}}
 {{- fail "Recovery and KEDA must not own the same worker replicas" -}}
 {{- end -}}
 {{- if and .Values.m6.enabled (empty .Values.m6.runtimeSecretName) -}}
-{{- fail "Enabled M6 requires restricted runtime secret" -}}
+{{- fail "Trial ledger requires a restricted runtime Secret" -}}
 {{- end -}}
 {{- if and .Values.autoscaling.hpa.rolloutTargetEnabled (or (ne .Values.component "demo") (not .Values.rollout.enabled) (not .Values.autoscaling.hpa.enabled)) -}}
 {{- fail "Rollout HPA opt-in requires demo Rollout and enabled HPA" -}}

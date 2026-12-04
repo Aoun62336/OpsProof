@@ -1,4 +1,4 @@
-"""Disabled-by-default, authenticated M6 trial ledger API.
+"""Disabled-by-default, authenticated trial ledger API.
 
 No endpoint here performs fault injection or accepts self-attested success.
 """
@@ -29,7 +29,7 @@ from .trial_store import (
 
 router = APIRouter(
     prefix="/api/v1/m6/trials",
-    tags=["M6 trial ledger"],
+    tags=["Reliability trials"],
     dependencies=[Depends(authorize)],
 )
 
@@ -73,13 +73,13 @@ class TrialView(BaseModel):
 
 def enabled() -> None:
     if not settings().m6_enabled:
-        raise HTTPException(status_code=404, detail="M6 ledger is disabled")
+        raise HTTPException(status_code=404, detail="Trial ledger is disabled")
     try:
         with pool().connection() as conn:
             require_application_role(conn)
     except (DatabaseError, PermissionError) as exc:
         raise HTTPException(
-            status_code=503, detail="M6 restricted database access is unavailable"
+            status_code=503, detail="Trial ledger database access is unavailable"
         ) from exc
 
 
@@ -173,7 +173,7 @@ def verifications(trial_id: UUID) -> list[dict]:
 def arm(trial_id: UUID, payload: ArmInput) -> dict:
     # Requires an explicit configuration opt-in; no Kubernetes action is wired.
     if not settings().m6_arm_enabled:
-        raise HTTPException(status_code=403, detail="M6 arming disabled")
+        raise HTTPException(status_code=403, detail="Trial arming is disabled")
     enabled()
     try:
         with pool().connection() as conn:

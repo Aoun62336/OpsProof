@@ -1,4 +1,4 @@
-"""Fixed local M6 boundaries, owned forwards, current resource and source evidence.
+"""Fixed local trial boundaries, owned forwards, current resource and source evidence.
 
 This host-side harness is not an in-cluster privileged service. Only explicit
 local context is used; there is no fallback to the user's default context.
@@ -161,7 +161,7 @@ def http(port: int, path: str, *, body=None, headers=None, timeout=5, known_prob
                 value = json.loads(exc.read(1025))
                 if value in (
                     {"detail": "Fresh database connection unavailable"},
-                    {"detail": "M6 probe capacity unavailable"},
+                    {"detail": "Dependency probe capacity unavailable"},
                 ):
                     return exc.code, value
             except ValueError:
@@ -185,7 +185,7 @@ def fresh_database_probe(*, timeout=3):
 class LocalEnvironment:
     def __init__(self, output: Path, *, maximum_seconds=600, read_only=False, kubeconfig=None):
         if not output.resolve().is_relative_to((ROOT / ".runtime/reliability").resolve()):
-            raise ValueError("Evidence must remain in the ignored M6 tree")
+            raise ValueError("Evidence must remain in the ignored trial directory")
         if not 1 <= maximum_seconds <= 600:
             raise ValueError("Execution deadline outside 1..600 seconds")
         self.output = output
@@ -203,7 +203,7 @@ class LocalEnvironment:
         if memory_available() < GIB:
             raise RuntimeError("Host free RAM below 1 GiB; stop experiment and restore")
         if time.monotonic() >= self.deadline:
-            raise TimeoutError("M6 bounded execution deadline exceeded")
+            raise TimeoutError("Trial execution deadline exceeded")
         if self.authorization_guard:
             self.authorization_guard()
 
@@ -424,12 +424,12 @@ class LocalEnvironment:
             or a.get("status", {}).get("health", {}).get("status") != "Healthy"
             for a in selected.values()
         ):
-            raise RuntimeError("All five existing M5 Applications must be Synced/Healthy")
+            raise RuntimeError("All five local Argo CD Applications must be Synced and Healthy")
         queue = self.queue()
         if queue["lag"] != 0 or queue["pending"] != 0:
             raise RuntimeError("Previous queue work has not drained, or lag is unknown")
         if http(18088, "/health/ready")[0] != 200 or http(18090, "/health/ready")[0] != 200:
-            raise RuntimeError("Demo and control dependencies must be healthy")
+            raise RuntimeError("Job processing and control plane dependencies must be healthy")
         worker = self.get("deployment", "demo-worker")
         if worker["spec"].get("replicas") != 1 or worker["status"].get("readyReplicas") != 1:
             raise RuntimeError("Exactly one healthy fixed worker required before fault trials")

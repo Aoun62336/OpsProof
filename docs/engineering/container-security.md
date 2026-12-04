@@ -40,7 +40,7 @@ Grafana's bundled Tempo plugin is a separate binary. Two Trivy findings use its
 Go pseudo-version as a version signal. The release gate checks that the exact
 embedded plugin revision includes both upstream fixes and binds the OpenVEX
 `fixed` statement to that binary, image and finding. A changed identity or failed
-ancestry check invalidates the statement. Raw scans and the proof receipts
+ancestry check invalidates the statement. Raw scans and the verification receipts
 remain available for inspection.
 
 ## Grafana distribution review
@@ -66,7 +66,7 @@ record by themselves.
   local images. Those image IDs and full scans are preserved in the private
   image-remediation receipts and Git history.
 - The December 3 release review found higher-severity packages in older
-  published image digests used for the temporary AWS exercise. The subsequent
+  published image digests used for AWS EKS deployment verification. The subsequent
   rebuilt application artifacts passed local scans. Commit `694e639` passed
   the [hosted telemetry check](https://github.com/Aoun62336/OpsProof/actions/runs/47117515860)
   after the standalone Tempo patch. This is validation of the new source

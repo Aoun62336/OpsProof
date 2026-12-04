@@ -451,7 +451,7 @@ def _assert_fence(conn: Connection, trial_id: UUID, token: UUID) -> None:
         "SELECT fence_token FROM m6_target_leases WHERE trial_id=%s FOR UPDATE", (trial_id,)
     ).fetchone()
     if row is None or row["fence_token"] != token:
-        raise TrialConflict("Missing or stale M6 target fence token")
+        raise TrialConflict("Missing or stale trial target fence token")
 
 
 def record_verification(
@@ -604,7 +604,7 @@ def acknowledge_injection(
         or row["dispatch_id"] != dispatch_id
         or row["abort_requested"]
     ):
-        raise TrialConflict("Unarmed M6 trial")
+        raise TrialConflict("Trial has not been armed")
     if row["dispatch_deadline"] <= _db_now(conn):
         raise TrialConflict("Action receipt arrived after execution deadline")
     attach_artifact(

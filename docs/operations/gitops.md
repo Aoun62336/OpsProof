@@ -26,7 +26,7 @@ the owned Applications. Avoid competing Helm updates. Keep secrets out of Git,
 retain PVCs and Helm history, and preserve the narrow field exceptions for
 Rollouts-managed route weights and recovery-managed worker replicas.
 
-## Temporary cloud ownership
+## AWS EKS ownership
 
 Use the [release procedure](../engineering/release.md) to verify the six-image
 manifest. `scripts.cloud.render_gitops` renders six workload Applications at its

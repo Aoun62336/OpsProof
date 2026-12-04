@@ -169,7 +169,7 @@ export function ExperimentsPage() {
                 New experiment
               </h2>
 
-              <p>Local sandbox only</p>
+              <p>Local environment only</p>
             </div>
 
             <FlaskConical
@@ -198,7 +198,7 @@ export function ExperimentsPage() {
                 id="scenario-note"
                 className="field-help"
               >
-                Submit bounded jobs to the demo workload.
+                Submit bounded jobs to the job processing workload.
               </p>
             </div>
 
@@ -268,7 +268,7 @@ export function ExperimentsPage() {
                 <span>
                   No Kubernetes changes, shell execution
                   or fault injection. This is a controlled
-                  demo workload.
+                  job processing workload.
                 </span>
               </p>
             </div>

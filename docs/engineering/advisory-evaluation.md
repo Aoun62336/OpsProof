@@ -49,7 +49,7 @@ durable claim and response. Without a live owner, a running request older than
 reconciliation threshold. A provider request that may have occurred is never
 automatically requeued.
 
-## Retained proof and activation
+## Evaluation records and activation
 
 The [frozen inputs](../../benchmarks/ai) and
 [evaluation tooling](../../scripts/reliability/README.md) support offline checks.

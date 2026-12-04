@@ -1,11 +1,10 @@
 # Deploy OpsProof on EKS
 
-This is the owner-run procedure for a temporary Mumbai deployment. The
-[cloud profile](readiness.md) defines its scope and links the previous AWS
-exercise. Complete the checks for this session before writing to AWS. Use Git
+Deploy the AWS EKS profile in the Mumbai region. The
+[cloud profile](readiness.md) defines its scope and links the previous deployment. Complete the checks for this session before writing to AWS. Use Git
 Bash from the repository root.
 
-## Review the release and prepare the session
+## Review release artifacts and prepare the deployment
 
 - Verify the approved commit, CI checks, and all six image digests and
   attestations using the [release procedure](../engineering/release.md).
@@ -68,7 +67,7 @@ per-root tool directories, and saved-plan commands. Review and apply the
 state-bootstrap root first. Use the resulting private bucket and separate state
 keys to initialize the platform and public-edge backends.
 
-Review and owner-apply the platform CREATE plan after the topology check.
+Apply the platform CREATE plan after reviewing the topology and obtaining approval.
 Use the reviewed temporary node policy for CNI bootstrap. Keep direct access
 to the RDS master secret disabled until the narrow credential bootstrap step.
 Preserve partial state and record actual resources on any failed apply.
@@ -90,8 +89,8 @@ Follow [runtime deployment](runtime-deployment.md) for controllers,
 credentials, migration, authorization and network verification. Confirm
 service and capacity checks, then remove temporary master and node access.
 Use private loopback port-forwards. Once the internal ALB listener is healthy,
-bind and review the edge plan against the actual platform outputs. The owner
-applies that saved plan and verifies the restricted HTTPS routes.
+bind and review the edge plan against the actual platform outputs. Apply the
+approved saved plan and verify the restricted HTTPS routes.
 
 ## Record acceptance and tear down
 

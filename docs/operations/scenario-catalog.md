@@ -17,11 +17,11 @@ The selected end state must be one of succeeded, failed, aborted or indeterminat
 ## 01 | Worker saturation
 
 - **Hypothesis** With one worker, a bounded influx of durable jobs raises queue age/backlog; KEDA can increase worker capacity under the same load while maintaining correctness.
-- **Allowed mechanism** Ordinary bounded POSTs to the demo API, via the local capacity harness and k6 benchmark. No stop/kill or arbitrary target required.
+- **Allowed mechanism** Ordinary bounded POSTs to the Job API, via the local capacity harness and k6 benchmark. No stop/kill or arbitrary target required.
 - **Independent sources** PostgreSQL exact jobs/attempts and timestamps, Redis `XINFO GROUPS` lag/pending and `XPENDING`, actual Deployment ready/desired replicas, Prometheus queue/request metrics and CPU/RAM samples.
 - **Controlled configurations** Fixed worker, HPA API and KEDA worker, identical job count, duration and HTTP background traffic. Do not call HPA versus KEDA a direct apples-to-apples worker-scaler competition.
 - **Abort** Less than 1 GiB free RAM, unresolved previous work, excessive retries/errors, unexpected resource growth or lost target identity.
-- **Proof** Every exact submitted job reaches the recorded expected durable terminal state, no silent loss, actual replicas change where expected, no duplicate durable completion; repeated comparative metrics retain failures.
+- **Verification** Every exact submitted job reaches the recorded expected durable terminal state, no silent loss, actual replicas change where expected, no duplicate durable completion; repeated comparative metrics retain failures.
 
 ## 02 | Faulty release
 
@@ -29,7 +29,7 @@ The selected end state must be one of succeeded, failed, aborted or indeterminat
 - **Allowed mechanism** An **approved Git-owned candidate image revision** installed through the verified Argo CD/Rollouts/Gateway API configuration. No imperative manual rollback that Argo immediately reverses.
 - **Independent sources** Stable/candidate digests, AnalysisRun decisions, HTTPRoute backend weights/conditions, actual request error/latency metrics, Prometheus scrape timestamps, final service responses and controller events.
 - **Abort** Unexpected unrelated service degradation, missing metric analysis, unbounded traffic, incorrect routing ownership or deployment revision ambiguity.
-- **Proof** Bad candidate failure is observed, analysis abort recorded, routing/ready Pods/stable image health verified. Argo controller rollback must not be credited to a human-approved OpsProof action.
+- **Verification** Bad candidate failure is observed, analysis abort recorded, routing/ready Pods/stable image health verified. Argo controller rollback must not be credited to a human-approved OpsProof action.
 
 ## 03 | Database connectivity
 
@@ -37,7 +37,7 @@ The selected end state must be one of succeeded, failed, aborted or indeterminat
 - **Allowed mechanism** Only a pre-reviewed, dedicated temporary network policy or equally narrow isolated fault mechanism. Must account for **additive NetworkPolicy semantics**, CNI enforcement and Argo CD ownership. No deleting volumes or rotating DB credentials.
 - **Independent sources** demo DB probe, readiness, connection errors, application jobs, SQL row counts/job identities before and after, NetworkPolicy event/state and signal timestamps.
 - **Abort** Control-plane database affected, unexpected namespace impact, unknown NetworkPolicy ownership or inability to revoke the fault promptly.
-- **Proof** Target demo DB calls fail during the intended window, recover afterwards, new and existing durable jobs can be read/written, and row integrity remains consistent.
+- **Verification** Target demo DB calls fail during the intended window, recover afterwards, new and existing durable jobs can be read/written, and row integrity remains consistent.
 
 ## 04 | Worker failure
 
@@ -45,7 +45,7 @@ The selected end state must be one of succeeded, failed, aborted or indeterminat
 - **Allowed mechanism** The runner deletes a single verified demo worker Pod. The retained hard-crash trial used separately authorized exact-container termination. See the [trial procedure](reliability-verification.md#bounded-fault-trials-and-reconciliation).
 - **Independent sources** Job attempts, lease fencing, Redis PEL and `XAUTOCLAIM` evidence, actual Pod UID/restarts, timestamps and completed exact IDs.
 - **Abort** Unexpected unbounded job retries, missing workload baseline, multiple unintended Pods targeted or resource thresholds crossed.
-- **Proof** Real termination, appropriately recovered pending work, correct durable state and at-least-once semantics. Do not claim exactly-once execution.
+- **Verification** Real termination, appropriately recovered pending work, correct durable state and at-least-once semantics. Do not claim exactly-once execution.
 
 ## 05 | Downstream latency
 
@@ -53,7 +53,7 @@ The selected end state must be one of succeeded, failed, aborted or indeterminat
 - **Allowed mechanism** The test profile enables a dedicated HTTP dependency with validated delay and error settings. The demo worker calls the allowlisted service during the trial.
 - **Independent sources** Client and server spans, HTTP request duration distributions, timeout/retry counts, job outcomes, resource use and recovery timestamps.
 - **Abort** Error propagation outside test scope, unbounded retries/backoff, accidental public exposure, timeout > configured ceiling.
-- **Proof** Actual delayed dependency request, correct propagated timeout/retry behavior, bounded recovery and equivalent healthy baseline after disable.
+- **Verification** Actual delayed dependency request, correct propagated timeout/retry behavior, bounded recovery and equivalent healthy baseline after disable.
 
 ## 06 | Incomplete and misleading evidence
 
@@ -61,7 +61,7 @@ The selected end state must be one of succeeded, failed, aborted or indeterminat
 - **Allowed mechanism** The trial disconnects its owned Prometheus forward, checks the missing observation, and replays stale and contradictory observations. Cleanup restores the forward and checks workload readiness.
 - **Independent sources** Actual scrape age, missing trace/log lookup, contradictory source values with clocks, policy denial and unchanged target state.
 - **Abort** Any mutation or authorization unexpectedly granted, inability to restore telemetry or loss of canonical records.
-- **Proof** Deterministic classification abstains, AI (if approved) is evaluated separately, unauthorized recovery denied, no success recorded from absent observations.
+- **Verification** Deterministic classification abstains, AI (if approved) is evaluated separately, unauthorized recovery denied, no success recorded from absent observations.
 
 ## Execution and acceptance boundary
 

@@ -1,4 +1,3 @@
-/** Temporary brand mark. Replace it here when the final logo arrives. */
 export function Brand({
   compact = false,
 }: {

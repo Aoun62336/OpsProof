@@ -2,7 +2,7 @@
 
 Start after the platform plan is applied, all six release images are verified,
 and the resource budget fits. Use the reviewed AWS role and dedicated EKS
-kubeconfig from the [deployment runbook](owner-deployment-session.md). Run the
+kubeconfig from the [deployment runbook](deploy-eks.md). Run the
 examples from the repository root in Git Bash. For every Kubernetes write,
 pass that kubeconfig and the `opsproof-cloud-temporary` context explicitly.
 Stop at the first unmet readiness or permission check.
@@ -72,7 +72,7 @@ python -m scripts.cloud.generate_runtime_secrets --output .runtime/cloud/private
 python -m scripts.cloud.generate_redis_security --output .runtime/cloud/private/redis-secrets.json
 ```
 
-Owner applies those two private manifests. They preserve the full operator,
+Apply the two reviewed private manifests. They preserve the full operator,
 alert/telemetry and target-inspection contracts. Control runtime has no embedded
 RDS, migration or master credentials; required separate connection Secrets are
 loaded last. An absent connection Secret prevents Pod creation.
@@ -129,7 +129,7 @@ and Kubernetes Service IPs. Obtain backend IPs from the real cluster's
 python -m scripts.cloud.render_network_policies --private-subnet 10.72.20.0/24 --private-subnet 10.72.21.0/24 --api-address ACTUAL_PRIVATE_API_IP --api-address ACTUAL_KUBERNETES_SERVICE_IP --output .runtime/cloud/network-policies.json
 ```
 
-Owner applies policies, verifies CNI activation and all intended connections,
+Apply the reviewed policies, verify CNI activation and all intended connections,
 then performs unauthorized-namespace denial probes. Control alone has private
 subnet TCP/5432 egress; only its observer has API TCP/443 egress. Redis accepts
 only authenticated TLS and KEDA uses its matching password/CA. The edge has no
@@ -150,8 +150,8 @@ python -m scripts.cloud.build_db_role_jobs --image ACTUAL_CONTROL_IMAGE_BY_DIGES
 
 After successful independent verification, delete the bootstrap Job and master
 ExternalSecret/target Secret, set `bootstrap_master_secret_access=false`, and
-owner-apply that reviewed policy change. After aws-node Pod Identity works,
-set `bootstrap_cni_node_policy=false` and owner-apply the attachment removal.
+apply the approved policy change. After aws-node Pod Identity works,
+set `bootstrap_cni_node_policy=false` and apply the approved attachment removal.
 Verify actual denied master/node access, not merely the Terraform outputs.
 
 Re-render Applications with `--enable-reconciliation` only after all bootstrap
@@ -164,10 +164,10 @@ the installer; namespace/RBAC/secret/telemetry bootstrap remains owner-managed.
 Owner port-forwards `service/opsproof-web` in `opsproof-ui` to
 `127.0.0.1:8081:8080`. The cloud values allow exactly localhost/127.0.0.1 port
 8081 browser origins. Verify authenticated login, CSRF, logout, five viewport
-widths, data freshness and the Temporary EKS label. Recovery/AI remain disabled.
+widths, data freshness and the **AWS EKS** label. Recovery/AI remain disabled.
 Forward Grafana and Argo CD separately on loopback; never expose these via ALB.
 
 The static edge Ingress creates only an internal ALB. Verify its actual healthy
-target groups/listener and capture its ARN. Only then review and owner-apply
-`public-edge` Terraform. Verify managed HTTPS, allowed GET routes and rejected
-operator routes, collect sanitized proof, then follow the mandatory cleanup order.
+target groups/listener and capture its ARN. Then review the `public-edge` Terraform plan
+and apply it after approval. Verify managed HTTPS, allowed GET routes and rejected
+operator routes, collect reviewed evidence, then follow the mandatory cleanup order.

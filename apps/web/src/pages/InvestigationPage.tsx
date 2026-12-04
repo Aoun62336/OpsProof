@@ -120,7 +120,7 @@ export function InvestigationPage() {
       <header className="page-header"><div>
         <p className="overline">INCIDENT INVESTIGATION / {capabilities.data?.environment_label ?? "Environment unavailable"}</p>
         <h1>Investigation</h1>
-        <p className="page-description">Collect evidence, review a diagnosis, and approve only the supported demo recovery.</p>
+        <p className="page-description">Collect evidence, review a diagnosis, and approve only the supported recovery action.</p>
       </div></header>
       {error && <p role="alert" className="inline-error">{error.message}</p>}
       {(capabilities.isError || recoveries.isError || runs.isError || events.isError) &&
@@ -345,7 +345,7 @@ export function InvestigationPage() {
               03 / CONTROLLED ACTION
             </p>
 
-            <h2>Demo-worker recovery</h2>
+            <h2>Job worker recovery</h2>
 
             <p>
               Policy-allowlisted, explicit approval,
@@ -404,7 +404,7 @@ export function InvestigationPage() {
               <div className="approval-form">
                 <label htmlFor="confirmation">
                   Type <strong>{CONFIRM}</strong> to approve
-                  this specific demo action
+                  this recovery action
                 </label>
 
                 <input

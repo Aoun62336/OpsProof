@@ -31,8 +31,8 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("Trial inspection", () => {
-  it("shows the disabled state separately from empty records", async () => {
-    vi.mocked(getTrials).mockRejectedValue(new ApiError(404, "M6 ledger is disabled"));
+  it.each(["Trial ledger is disabled", "M6 ledger is disabled"])("shows the disabled state for %s", async (message) => {
+    vi.mocked(getTrials).mockRejectedValue(new ApiError(404, message));
     mount();
     expect(await screen.findByText("Trial ledger is disabled")).toBeVisible();
     expect(screen.queryByText("No trials have been recorded.")).not.toBeInTheDocument();

@@ -530,12 +530,12 @@ class DownstreamLatency(FaultyRelease):
         if params.get("demoDownstream.enabled", "false") != "false":
             raise RuntimeError("Downstream fixture must be disabled at baseline")
         # Require the opted-in fixture and trace-capable worker to be present in
-        # the served source revision; an obsolete M5 image is insufficient.
+        # the served source revision.
         provenance = json.loads(
             (ROOT / ".runtime/reliability/acceptance/image-provenance.json").read_text()
         )
         if provenance["demo"]["tag"] != self.state["worker_image"]:
-            raise RuntimeError("Live worker is not the newly built M6 image")
+            raise RuntimeError("Live worker image differs from the reviewed build")
         self.state["original_application"] = app
         return self.state
 
@@ -609,7 +609,10 @@ class DownstreamLatency(FaultyRelease):
                 "--timestamps",
             ]
         )
-        self.state["observed"] = "M6 downstream failed" in logs
+        self.state["observed"] = any(
+            marker in logs
+            for marker in ("Downstream request failed attempt=", "M6 downstream failed attempt=")
+        )
         self.env.save("downstream-timeout-log", {"log": logs})
         return {
             "hypothesis_observed": self.state["observed"],

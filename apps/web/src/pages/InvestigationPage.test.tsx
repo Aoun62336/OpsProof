@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { InvestigationPage } from "./InvestigationPage";
 
 vi.mock("../lib/api", () => ({
-  getCapabilities: vi.fn().mockResolvedValue({ environment: "temporary-eks", environment_label: "Temporary EKS", ai_enabled: false }),
+  getCapabilities: vi.fn().mockResolvedValue({ environment: "temporary-eks", environment_label: "AWS EKS", ai_enabled: false }),
   listInvestigations: vi.fn().mockResolvedValue([]),
   getExperiments: vi.fn().mockResolvedValue([]),
   listRecoveries: vi.fn().mockResolvedValue([]),
@@ -21,7 +21,7 @@ describe("Investigation environment", () => {
     render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/incidents/aaaaaaaaaaaaaaaa/investigate"]}>
       <Routes><Route path="/incidents/:fingerprint/investigate" element={<InvestigationPage />} /></Routes>
     </MemoryRouter></QueryClientProvider>);
-    expect(await screen.findByText("INCIDENT INVESTIGATION / Temporary EKS")).toBeInTheDocument();
+    expect(await screen.findByText("INCIDENT INVESTIGATION / AWS EKS")).toBeInTheDocument();
     expect(screen.getByText("Model evaluation is disabled.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Evaluate model once" })).not.toBeInTheDocument();
   });

@@ -57,7 +57,7 @@ test("private cloud profile preserves palette, auth and read-only cards at five 
   // Exercise the corrected investigation labels against the real authenticated
   // API and current production bundle. The incident ID is a synthetic empty fixture.
   await page.goto("/incidents/fixture-incident-12345/investigate");
-  await expect(page.getByText("INCIDENT INVESTIGATION / Temporary EKS", { exact: true })).toBeVisible();
+  await expect(page.getByText("INCIDENT INVESTIGATION / AWS EKS", { exact: true })).toBeVisible();
   await expect(page.getByText("Model evaluation is disabled.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Evaluate model once" })).toHaveCount(0);
   for (const width of [1440, 320]) {

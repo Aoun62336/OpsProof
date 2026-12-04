@@ -8,18 +8,18 @@ control plane owns authentication, decisions, approvals, and verification.
 
 ```mermaid
 flowchart LR
-  C[Client] --> A[Demo API]
-  A --> P[(Demo PostgreSQL jobs and outbox)]
+  C[Client] --> A[Job API]
+  A --> P[(Job PostgreSQL state and outbox)]
   P --> D[Dispatcher]
   D --> R[Redis Streams]
-  R --> W[Demo worker]
+  R --> W[Job worker]
   W --> P
   A -. telemetry .-> O[OpenTelemetry and Prometheus]
   D -. telemetry .-> O
   W -. telemetry .-> O
 ```
 
-The [demo API](../../apps/demo-workload/src/opsproof_demo/api.py) writes the
+The [Job API](../../apps/demo-workload/src/opsproof_demo/api.py) writes the
 job and its outbox entry in one PostgreSQL transaction. This preserves work if
 Redis is unavailable during submission. The
 [dispatcher](../../apps/demo-workload/src/opsproof_demo/dispatcher.py) publishes
@@ -72,16 +72,15 @@ are trusted. See the [trial protocol](../operations/scenario-catalog.md) and
 
 ## Deployment boundaries
 
-- **Compose** can apply a timed hold to the demo worker and resume it after
+- **Compose** can apply a timed hold to the job worker and resume it after
   explicit approval and fresh observations.
 - **Local Kubernetes** permits only the supported worker restoration from zero to
   one in the recovery path. [Recovery RBAC](../../infra/k8s/recovery-rbac.yaml)
   limits the deployment identity. Argo Rollouts handles the separate canary path.
-- **Temporary EKS** grants [workload observation](../../infra/k8s/cloud/observation-rbac.yaml)
+- **AWS EKS** grants [workload observation](../../infra/k8s/cloud/observation-rbac.yaml)
   to the private control plane. Queues use TLS and authentication, database
-  roles are separated, and the control database used Single-AZ RDS. The EKS
-  demo and parts of the telemetry stack use single replicas. The
-  [public edge](../../infra/terraform/public-edge/main.tf) routes through API
+  roles are separated, and the control database used Single-AZ RDS. The job processing workload and parts of the
+  telemetry stack use single replicas. The [public edge](../../infra/terraform/public-edge/main.tf) routes through API
   Gateway, a VPC link, and an internal load balancer to the static probe.
   The operator console is reached privately.
 

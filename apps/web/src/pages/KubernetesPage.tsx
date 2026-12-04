@@ -388,8 +388,8 @@ function WorkloadCard({
       </section>
       {view === "Capacity" && (
         <p className="kube-caption">
-          {cloud ? "Temporary EKS - Measured consumption and cloud cost estimates are unavailable here."
-            : "Local sandbox \u00b7 Cloud billing is not configured."}
+          {cloud ? "Measured usage and cloud cost estimates are unavailable."
+            : "Cloud billing is not configured for local Kubernetes."}
         </p>
       )}
     </article>
@@ -473,7 +473,7 @@ function RecoveryCard({
               disabled={busy || !approvalValid}
               onClick={approve}
             >
-              Approve restoring one demo worker
+              Approve restoring one job worker
             </button>
           </div>
         )}
@@ -561,14 +561,14 @@ export function KubernetesPage({ view }: { view: View }) {
     <section className="page kube-page">
       <header className="page-header">
         <div>
-          <p className="eyebrow">{!workload.data ? "KUBERNETES" : cloud ? "TEMPORARY EKS" : "LOCAL KUBERNETES"}</p>
+          <p className="eyebrow">{!workload.data ? "Kubernetes" : cloud ? workload.data.environment_label ?? "AWS EKS" : "Local Kubernetes"}</p>
           <h1>{view}</h1>
           <p className="page-description">
             {view === "Runbooks"
               ? recoveryEnabled
                 ? "Review a bounded recovery, approve it explicitly and inspect its verified outcome."
                 : "Inspect recovery history. Operational actions are disabled in this environment."
-              : "Independent observations of the demo worker. Updated every five seconds."}
+              : "Job worker observations refresh every five seconds."}
           </p>
         </div>
       </header>
@@ -615,7 +615,7 @@ export function KubernetesPage({ view }: { view: View }) {
                 </span>
                 <Status>Manual approval</Status>
               </div>
-              <h2>Restore one stopped demo worker</h2>
+              <h2>Restore one stopped job worker</h2>
               <p>
                 Start exactly one worker in{" "}
                 <span className="mono">opsproof-demo</span>.

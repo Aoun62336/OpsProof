@@ -1,7 +1,7 @@
 # Terraform validation and execution
 
 The [Terraform directory guide](../../infra/terraform/README.md) maps the three
-state boundaries. Start with the [deployment runbook](owner-deployment-session.md)
+state boundaries. Start with the [deployment runbook](deploy-eks.md)
 for release, account, cost, and owner approval checks.
 
 ## Validate without AWS

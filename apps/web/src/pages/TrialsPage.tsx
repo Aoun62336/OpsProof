@@ -17,7 +17,7 @@ export function TrialsPage() {
     retry: false,
   });
   const disabled = trials.error instanceof ApiError && trials.error.status === 404
-    && trials.error.message === "M6 ledger is disabled";
+    && ["Trial ledger is disabled", "M6 ledger is disabled"].includes(trials.error.message);
   const artifacts = useQuery({
     queryKey: ["m6", "artifacts", selected],
     queryFn: () => getTrialArtifacts(selected!),
@@ -39,8 +39,7 @@ export function TrialsPage() {
           <p className="overline">RELIABILITY VERIFICATION</p>
           <h1>Trial ledger</h1>
           <p className="page-description">
-            Read-only records. A recorded trial is not independently verified until
-            its evidence and cleanup gates are satisfied.
+            Review trial records, independent verification, and cleanup results.
           </p>
         </div>
       </header>
@@ -73,7 +72,7 @@ export function TrialsPage() {
                   <p>Trial ID: <code>{trial.id}</code></p>
                   <p>Submitted source revision: <code>{trial.source_revision}</code></p>
                   {trial.error && <p className="inline-error">{trial.error}</p>}
-                  <p>Independent proof: {trial.independent_verified ? "Recorded" : "Not established"}
+                  <p>Independent verification: {trial.independent_verified ? "Recorded" : "Not established"}
                     {" | "}Cleanup: {trial.cleanup_verified ? "Recorded" : "Not established"}</p>
                 </li>
               ))}

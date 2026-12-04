@@ -228,7 +228,7 @@ describe("explicit runbook approval", () => {
     );
     expect(approveKubernetesRecovery).not.toHaveBeenCalled();
     fireEvent.click(
-      screen.getByRole("button", { name: "Approve restoring one demo worker" }),
+      screen.getByRole("button", { name: "Approve restoring one job worker" }),
     );
     expect(approveKubernetesRecovery).toHaveBeenCalledExactlyOnceWith(
       "recorded-recovery-id",
@@ -243,7 +243,7 @@ describe("explicit runbook approval", () => {
       mount("Runbooks");
       expect(
         await screen.findByRole("button", {
-          name: "Approve restoring one demo worker",
+          name: "Approve restoring one job worker",
         }),
       ).toBeDisabled();
       expect(approveKubernetesRecovery).not.toHaveBeenCalled();
@@ -255,7 +255,7 @@ describe("explicit runbook approval", () => {
     ]);
     mount("Runbooks");
     const button = await screen.findByRole("button", {
-      name: "Approve restoring one demo worker",
+      name: "Approve restoring one job worker",
     });
     expect(button).toBeEnabled();
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -288,23 +288,23 @@ describe("explicit runbook approval", () => {
     expect(screen.getByText(/Outcome is uncertain/)).toBeVisible();
     expect(
       screen.queryByRole("button", {
-        name: "Approve restoring one demo worker",
+        name: "Approve restoring one job worker",
       }),
     ).not.toBeInTheDocument();
   });
 });
 
 
-describe("temporary EKS observation permissions", () => {
+describe("AWS EKS observation permissions", () => {
   it("shows the actual cloud environment without implying measured costs", async () => {
     vi.mocked(getKubernetesWorkloads).mockResolvedValue({
       enabled: true, recovery_enabled: false, environment: "temporary-eks",
-      environment_label: "Temporary EKS", observations: [observation()],
+      environment_label: "AWS EKS", observations: [observation()],
     });
     mount("Capacity");
-    expect(await screen.findByText("TEMPORARY EKS")).toBeVisible();
-    expect(screen.getByText(/Measured consumption and cloud cost estimates are unavailable/)).toBeVisible();
-    expect(screen.queryByText(/Local sandbox/)).not.toBeInTheDocument();
+    expect(await screen.findByText("AWS EKS")).toBeVisible();
+    expect(screen.getByText(/Measured usage and cloud cost estimates are unavailable/)).toBeVisible();
+    expect(screen.queryByText(/Local Kubernetes/)).not.toBeInTheDocument();
   });
 
   it("retains recovery history while hiding all mutation controls", async () => {

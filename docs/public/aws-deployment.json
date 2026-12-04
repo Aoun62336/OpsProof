@@ -16,7 +16,7 @@
     {
       "file": "read-only-runbooks.png",
       "title": "Read-only runbooks",
-      "caption": "The temporary EKS profile showed workload observations with recovery actions disabled."
+      "caption": "The EKS operator console showed workload observations with recovery actions disabled."
     },
     {
       "file": "queue-burst-verification.png",
@@ -26,7 +26,7 @@
     {
       "file": "loki-job-completion.png",
       "title": "Loki completion log",
-      "caption": "A worker completion message found by its demo job ID."
+      "caption": "A worker completion log located by the recorded job ID."
     },
     {
       "file": "tempo-job-trace.png",
@@ -36,7 +36,7 @@
     {
       "file": "prometheus-alert-rule.png",
       "title": "Prometheus alert rule",
-      "caption": "The configured demo API availability rule was inactive at capture time."
+      "caption": "The Job API availability rule was inactive at capture time."
     }
   ]
 }

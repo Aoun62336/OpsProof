@@ -1,12 +1,12 @@
 # Cloud profile and deployment gates
 
-OpsProof's temporary EKS profile runs the workload, the private operator console,
+OpsProof's AWS EKS profile runs the workload, the private operator console,
 and the monitoring stack. Operators can inspect the supported worker and verify
 job completion. Recovery actions and runtime AI are disabled in this profile.
 The public HTTPS endpoint serves an isolated static ingress probe.
 
-The [December 2, 2026 deployment evidence](../public/README.md#temporary-aws-deployment)
-shows the exercise and its teardown. Its images, observed behavior, and resource
+The [December 2, 2026 deployment evidence](../public/README.md#aws-eks-deployment-verification)
+shows the deployment and its teardown. Its images, observed behavior, and resource
 audit belong to that run.
 
 ## What the cloud configuration provides
@@ -26,7 +26,7 @@ The recorded worker observation stayed at one replica. The
 from local Kubernetes. The local Rollouts/Gateway progressive-delivery profile
 has separate evidence.
 
-## Gates for a new AWS session
+## Gates for a new EKS deployment
 
 1. Review [release trust](../engineering/release.md) for the six current image
    roles. Use a complete manifest with verified registry digests and attestations
@@ -34,14 +34,14 @@ has separate evidence.
 2. Verify the account, deployment role, Mumbai region, exact service versions,
    capacity, costs, and a teardown deadline. Use the
    [identity and cost review](identity-and-cost.md) before any cloud write.
-3. Follow the [owner deployment runbook](owner-deployment-session.md). Review
+3. Follow the [EKS deployment runbook](deploy-eks.md). Review
    each Terraform plan, verify the private runtime, and create the edge after
    the internal ALB is healthy.
 4. Record [live acceptance and teardown](verification-and-teardown.md). Use
    exact resource identities and current discovery for cleanup. Confirm settled
-   cost separately if reporting what the exercise cost.
+   cost separately if reporting the deployment cost.
 
 The [Terraform procedures](terraform-operations.md) and
-[emulator rehearsal](emulator-rehearsal.md) cover offline checks. See the
+[emulator validation](emulator-validation.md) cover offline checks. See the
 [container security guide](../engineering/container-security.md) for the open
 controller-review and Grafana distribution items.

@@ -1,13 +1,20 @@
 """Offline safety checks; these never stand in for six live scenario results."""
 
+import json
 from copy import deepcopy
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from scripts.reliability import run_local_trial
+from scripts.reliability import run_local_trial, scenario_adapters
 from scripts.reliability.contracts import Scenario
-from scripts.reliability.scenario_adapters import ADAPTERS, database_exclusion, selected
+from scripts.reliability.scenario_adapters import (
+    ADAPTERS,
+    DownstreamLatency,
+    database_exclusion,
+    selected,
+)
 
 
 def policies():
@@ -94,3 +101,41 @@ def test_resource_blocker_never_reads_credentials_or_constructs_an_actuator(tmp_
     assert result["status"] == "BLOCKED" and result["fault_sent"] is False
     assert "injected_at_utc" not in result
     assert len(list(Path(tmp_path).glob(".runtime/reliability/trials/*/result.json"))) == 1
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("Downstream request failed attempt=1 timeout_ms=400 error=TimeoutError", True),
+        ("M6 downstream failed attempt=1 timeout_ms=400 error=TimeoutError", True),
+        ("Downstream request succeeded attempt=1 elapsed_ms=25.0", False),
+    ],
+)
+def test_downstream_observer_accepts_current_and_previous_failure_messages(
+    monkeypatch, line, expected
+):
+    worker = {
+        "metadata": {"generation": 2},
+        "status": {"observedGeneration": 2, "readyReplicas": 1, "updatedReplicas": 1},
+        "spec": {
+            "template": {
+                "spec": {
+                    "containers": [
+                        {"env": [{"name": "OPSPROOF_DOWNSTREAM_ENABLED", "value": "true"}]}
+                    ]
+                }
+            }
+        },
+    }
+    environment = SimpleNamespace(
+        guard=lambda: None,
+        command=lambda args: (
+            line if args[0] == "logs" else json.dumps({"status": {"readyReplicas": 1}})
+        ),
+        get=lambda *_args: worker,
+        save=lambda *_args: None,
+    )
+    adapter = DownstreamLatency(environment)
+    monkeypatch.setattr(adapter, "job", lambda duration: None)
+    monkeypatch.setattr(scenario_adapters.time, "sleep", lambda _seconds: None)
+    assert adapter.observe()["hypothesis_observed"] is expected

@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     recovery_key: str = ""
     m6_dependency_probe_enabled: bool = False
 
-    # Fixed in-namespace, test-only HTTP downstream; disabled in all M5 profiles.
+    # Fixed in-namespace, test-only HTTP downstream; disabled by default.
     downstream_enabled: bool = False
     downstream_url: Literal["http://demo-downstream.opsproof-demo.svc.cluster.local:8080/work"] = (
         "http://demo-downstream.opsproof-demo.svc.cluster.local:8080/work"

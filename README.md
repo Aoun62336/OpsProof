@@ -1,63 +1,85 @@
 # OpsProof
 
-A dashboard can show that a queue is draining while an individual job is still
-stuck. OpsProof is a reliability operations workspace that lets an operator
-trace work through a system, run a controlled experiment, and check the outcome
-against the exact jobs involved.
+A queue can look healthy while an individual job is still stuck. After a
+restart or rollback, a green dashboard cannot tell an operator which jobs
+actually finished. OpsProof is a reliability operations workspace that lets
+operators follow individual jobs, run controlled experiments, and verify the
+outcome against recorded evidence.
 
-The system combines a durable demo workload with a separate control plane.
-The operator console shows what was observed, what was approved, and whether
-an independent worker verified the result. Recovery is limited to documented
-actions on the local demo target.
+A job processing workload handles the work. A separate control plane records
+what the operator observed and approved, then exposes what an independent
+verifier found.
 
-![OpsProof Queue Burst result on temporary EKS showing five submitted jobs and five verified completions](docs/public/screenshots/aws/queue-burst-verification.png)
+[Preview the reviewer workspace](docs/engineering/release.md#static-publication) &middot;
+[Verified results](#verified-results) &middot; [Run locally](#getting-started)
 
-*Temporary AWS deployment, December 2, 2026. The Queue Burst experiment recorded
-five submitted jobs, five verified completions, and zero failures.*
-[See the AWS captures and teardown results](docs/public/README.md#temporary-aws-deployment).
+## What OpsProof does
 
-## How it works
+- **Durable job processing.** The API writes the job and its outbox entry in
+  one PostgreSQL transaction. A dispatcher publishes the queued work, and a
+  worker uses a lease to protect the durable completion record.
+- **Controlled recovery.** The local operator reviews fresh observations and
+  explicitly approves a supported action. A restricted worker carries it out,
+  and a separate evidence worker checks the result.
+- **Independent verification.** Experiments reconcile the exact job IDs and
+  record a verification outcome. Local reliability trials also check whether
+  the target recovered and cleanup completed.
+- **Operational visibility.** The console shows workload readiness,
+  deployment details, and capacity observations. Metrics describe queue and
+  service health, while logs and sampled traces show how work moves through
+  the system.
+
+## Architecture
 
 ```mermaid
 flowchart LR
-  OP[Operator console] --> CP[Control plane]
-  CP --> API[Demo job API]
-  API --> OUT[Durable outbox]
-  OUT --> QUEUE[Redis Streams]
-  QUEUE --> WORK[Demo worker]
-  WORK --> DB[(PostgreSQL job state)]
-  VERIFY[Independent evidence worker] --> API
-  VERIFY --> RESULT[Recorded verification outcome]
-  RESULT --> OP
+  UI[Operator console] --> CP[Control plane]
+  CP --> API[Job API]
+  API --> DB[(Job state and outbox)]
+  DB --> D[Dispatcher]
+  D --> Q[Redis Streams]
+  Q --> W[Job worker]
+  W --> DB
+  CP --> V[Independent evidence worker]
+  V -->|Checks exact jobs| API
+  V --> R[(Recorded outcomes)]
+  R --> CP
+  API -.-> T[Telemetry]
+  D -.-> T
+  W -.-> T
 ```
 
-- **Durable jobs.** The API commits each job with its outbox entry. A dispatcher
-  publishes it, and a worker uses a database lease to complete it. Verification
-  can query the job ID even after processing moves between workers.
-- **Controlled recovery.** The local operator reviews fresh evidence and
-  explicitly approves a supported action. The action worker executes within its
-  configured scope. A separate process checks the postconditions.
-- **Observable behavior.** Prometheus measures service and queue health.
-  Loki and Tempo let an operator follow a sampled job across the API, dispatcher,
-  and worker. The console also exposes readiness, configuration, and evidence.
+The [system architecture](docs/architecture/system.md) explains the separate
+control database, service permissions, and recovery boundaries.
 
-See the [system architecture](docs/architecture/system.md) for service boundaries,
-the request path, and the recovery contract.
+## Verified results
 
-## Where to start
-
-| Goal | Start here |
+| Verification | Recorded result |
 | --- | --- |
-| Inspect the results | [Public evidence](docs/public/README.md) and [local measurements](docs/public/README.md#local-results-and-screenshots) |
-| Run a local instance | [Local Kubernetes setup](docs/operations/local-platform.md) and [operating runbook](docs/operations/local-runbook.md) |
-| Understand recovery and testing | [Investigation and recovery](docs/operations/investigation-and-recovery.md), [reliability verification](docs/operations/reliability-verification.md), and [monitoring](docs/operations/observability-verification.md) |
-| Develop or review changes | [Developer setup and repository map](docs/engineering/repository-structure.md) |
-| Reproduce the AWS environment | [Cloud readiness](docs/cloud/readiness.md) and [owner deployment runbook](docs/cloud/owner-deployment-session.md) |
+| AWS EKS Queue Burst | Five jobs submitted, five verified completions, zero failures. [Run evidence](docs/public/README.md#aws-eks-deployment-verification) |
+| AWS teardown | Zero outstanding identities out of 59 checked for the deployment. [Teardown audit](docs/public/README.md#teardown) |
+| Local reliability | Six scenario records include independent evidence for the expected behavior and cleanup. [Scenario evidence](docs/public/README.md#recovery-and-ui-evidence) |
+| Local scaling | Three accepted trials each for fixed replicas, API HPA, and KEDA worker scaling. [Measurements and methodology](docs/public/README.md#local-results-and-screenshots) |
 
-## Development and verification
+![OpsProof Queue Burst result showing five submissions and five verified completions](docs/public/screenshots/aws/queue-burst-verification.png)
 
-From the repository root, use Python 3.14, uv 0.13.7, Node.js 24, and the
-committed lockfiles. Install Helm for the chart checks in the source gate.
+*Queue Burst in the private operator console during AWS EKS deployment verification on December 2, 2026.*
+
+## Technology stack
+
+| Responsibility | Implementation |
+| --- | --- |
+| Operator console and service APIs | React, TypeScript, Python, and FastAPI |
+| Durable state and work delivery | PostgreSQL and Redis Streams |
+| Deployment and infrastructure | Docker Compose, Kubernetes, Helm, Argo CD, and Terraform |
+| Metrics, alerts, logs, and traces | Prometheus, Alertmanager, OpenTelemetry, Loki, Tempo, and Grafana |
+| Delivery and security checks | GitHub Actions, Gitleaks, and Trivy |
+
+## Getting started
+
+Use Git, Python 3.14, uv 0.13.7, Node.js 24 with npm, and Helm for
+source checks. From the repository root, install the locked dependencies
+and run the source gate.
 
 ```bash
 uv sync --project apps/control-plane --locked
@@ -66,19 +88,22 @@ npm --prefix apps/web ci
 uv run --project apps/control-plane --locked python -m scripts.reliability.validate_source
 ```
 
-The source gate checks the Python applications, web build, rendered charts,
-and secret patterns. The [developer guide](docs/engineering/repository-structure.md)
-links to separate SQL, container, and infrastructure checks.
-
-## Deployment profiles
-
-| Profile | Operating boundary |
+| Goal | Guide |
 | --- | --- |
-| Compose | Local job processing, telemetry, and a bounded worker hold and resume |
-| Local Kubernetes | Scoped worker restore, canary abort and rollback, and controlled reliability trials |
-| Temporary AWS | Private console on EKS, read-only workload runbooks, Single-AZ control PostgreSQL, and a separate public static ingress probe |
+| Set up development and find the code | [Developer setup and repository map](docs/engineering/repository-structure.md) |
+| Run and operate locally | [Local Kubernetes setup](docs/operations/local-platform.md) and [operating runbook](docs/operations/local-runbook.md) |
+| Inspect recovery and observability | [Recovery](docs/operations/investigation-and-recovery.md), [reliability verification](docs/operations/reliability-verification.md), and [monitoring](docs/operations/observability-verification.md) |
+| Reproduce the cloud run | [Cloud readiness](docs/cloud/readiness.md), [EKS deployment](docs/cloud/deploy-eks.md), and [verification and teardown](docs/cloud/verification-and-teardown.md) |
 
-The AWS environment was torn down after verification. The teardown audit
-confirmed the absence or termination of all 59 recorded deployment resource
-identities. Future deployments use the [current release and readiness gates](docs/cloud/readiness.md).
+## Deployment boundaries
+
+- **Docker Compose** runs job processing and telemetry locally and supports a
+  bounded worker hold and resume.
+- **Local Kubernetes** supports scoped worker restore, canary abort and rollback,
+  and controlled reliability trials.
+- **AWS EKS** used a private operator console, read-only workload runbooks,
+  Single-AZ RDS for control state, and a separate public static ingress probe.
+  The observed worker stayed at one replica. Scaling measurements come from
+  local trials. The EKS environment was torn down after verification.
+
 [Runtime advisory AI](docs/engineering/advisory-evaluation.md) is disabled.

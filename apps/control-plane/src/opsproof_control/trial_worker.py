@@ -1,7 +1,7 @@
-"""Non-mutating M6 trial coordinator.
+"""Reliability trial coordinator.
 
-Currently handles durable source-contract preflight bookkeeping and expiry only.
-It has no Kubernetes credentials, fault adapters, or capability to claim success.
+Records source preflight and expires trial approvals and dispatches.
+Kubernetes execution and independent verification run separately.
 """
 
 import logging
@@ -21,21 +21,21 @@ def tick() -> tuple[bool, int]:
         expired = expire_uninjected_approvals(conn)
         expire_dispatched_trials(conn)
     if trial_id:
-        logger.info("M6 source preflight recorded: %s", trial_id)
+        logger.info("Trial source preflight recorded: %s", trial_id)
     if expired:
-        logger.warning("M6 approvals expired without injection: %s", expired)
+        logger.warning("Trial approvals expired before fault injection: %s", expired)
     return trial_id is not None, expired
 
 
 def run() -> None:
     if not settings().m6_enabled:
-        raise RuntimeError("M6 trial coordinator is disabled")
+        raise RuntimeError("Trial coordinator is disabled")
     with pool().connection() as conn:
         require_application_role(conn)
-    logger.info("M6 trial ledger worker started; fault injection is NOT enabled")
+    logger.info("Trial coordinator started in preflight and expiry mode")
     while not stopping.is_set():
         try:
             tick()
         except Exception:
-            logger.exception("M6 trial ledger processing error; will retry")
+            logger.exception("Trial coordinator processing error. Retrying.")
         stopping.wait(2)

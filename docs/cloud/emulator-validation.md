@@ -1,8 +1,8 @@
-# Local AWS Emulator rehearsal
+# Validate AWS integrations with AWS Emulator
 
-The retained rehearsal used AWS Emulator 1.0.385 and ran 34 loopback SDK
+Local integration validation used AWS Emulator 1.0.385 and ran 34 loopback SDK
 requests. The owned emulator container and generated session credentials were
-removed. The rehearsal made no real AWS or model requests.
+removed. The validation made no real AWS or model requests.
 
 ## What was tested
 
@@ -12,11 +12,11 @@ removed. The rehearsal made no real AWS or model requests.
 - Cleanup verified absence of emulated objects and removed private session files.
 - Endpoint guards rejected external hosts, plaintext, and unexpected ports.
 
-The rehearsal covers API client behavior and reconciliation. Test IAM, EKS,
+The validation covers API client behavior and reconciliation. Test IAM, EKS,
 RDS, Terraform state, networking, and quotas in the actual deployment
 environment. See [AWS Emulator security guidance](https://docs.aws.amazon.com/emulator/latest/userguide/security.html).
 
-## Reproduce only when needed
+## Run local validation
 
 Use Git Bash from the repository root with Docker, jq, curl and GnuPG. The
 [toolchain lock](../../infra/emulator/toolchain.json) pins the package, publisher

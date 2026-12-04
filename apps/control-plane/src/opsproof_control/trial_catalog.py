@@ -1,4 +1,4 @@
-"""Importable, fixed M6 scenario catalog. No arbitrary target or injected command."""
+"""Fixed reliability scenario catalog with explicit targets and operations."""
 
 from enum import StrEnum
 

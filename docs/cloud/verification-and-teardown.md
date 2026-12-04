@@ -1,8 +1,8 @@
 # Cloud acceptance, evidence and teardown
 
-Use this checklist during a new temporary AWS run. Keep the exact commands,
+Use this checklist during an AWS EKS deployment. Keep the exact commands,
 UTC times, exit codes, source commit, release manifest, and resource identities.
-For past observations see the [deployment evidence](../public/README.md#temporary-aws-deployment).
+For past observations see the [deployment evidence](../public/README.md#aws-eks-deployment-verification).
 Record each check as passed, failed, blocked, or outside the approved scope.
 
 ## Live acceptance
@@ -11,7 +11,7 @@ Record each check as passed, failed, blocked, or outside the approved scope.
   two private Ready workers in distinct AZs, six pinned addons, and all five
   controllers healthy. Show actual Pod Identity roles, not only association names.
 - Verify encrypted gp3 PVCs, trusted RDS connections as app/migration roles,
-  successful migration, denied app DDL and independent-proof writes, and absence
+  successful migration, denied app DDL and writes to independent verification records, and absence
   of bootstrap master credentials after revocation.
 - Verify Redis trusted TLS/auth works and wrong credentials, wrong CA, wrong
   hostname and cleartext fail. Test an unauthorized namespace cannot connect;
@@ -23,7 +23,7 @@ Record each check as passed, failed, blocked, or outside the approved scope.
   have no mutation controls. Check 1440, 1280, 768, 390 and 320-pixel widths.
 - Reconcile exact job IDs/counts, stream lag and pending entries. Exercise bounded
   HPA/KEDA within the two-worker-node resource budget; verify healthy return to
-  baseline. Keep destructive fault scenarios in the local sandbox and leave the fault
+  baseline. Keep destructive fault scenarios on local Kubernetes and leave the fault
   executor disabled in EKS.
 - Verify actual metrics with units/freshness, correlated logs and traces, alert
   authentication, and private Grafana/Argo UI health. Check current requests,
@@ -69,7 +69,7 @@ message merely containing the word NotFound as cleanup evidence.
 
 1. Stop tests/submissions. Preserve sanitized evidence and private state exports;
    record resource IDs. Suspend automated Argo reconciliation before removals.
-2. Review and owner-apply the public-edge destroy plan first. Wait for API Gateway
+2. Review the public-edge destroy plan first and apply it after approval. Wait for API Gateway
    and its VPC Link/ENIs to disappear, releasing the internal ALB dependency.
 3. Delete the edge Ingress/Application while the ALB controller and its Pod
    Identity still work. Wait for the ALB, listeners, target groups and managed

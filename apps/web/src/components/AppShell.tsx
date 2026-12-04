@@ -24,7 +24,6 @@ import {
 } from "lucide-react";
 
 import { Brand } from "./Brand";
-import type { ExecutionEnvironment } from "../lib/types";
 
 const links = [
   { label: "Workloads", path: "/workloads", icon: Boxes, end: false },
@@ -93,12 +92,10 @@ function NavItems({
 export function AppShell({
   children,
   onSignOut,
-  environment,
   environmentLabel = "Environment unavailable",
 }: {
   children: ReactNode;
   onSignOut: () => Promise<void>;
-  environment?: ExecutionEnvironment;
   environmentLabel?: string;
 }) {
   const drawer = useRef<HTMLDialogElement>(null);
@@ -158,11 +155,8 @@ export function AppShell({
 
         <div className="sidebar__lower">
           <div className="sidebar-context">
-            <span className="nav-kicker">TARGET</span>
+            <span className="nav-kicker">ENVIRONMENT</span>
             <strong>{environmentLabel}</strong>
-            <span>
-              Only configured integrations are shown as available.
-            </span>
           </div>
 
           <a
@@ -289,8 +283,7 @@ export function AppShell({
           <span>
             OpsProof · Cloud Reliability & Safe Operations
           </span>
-          <span>{environment === "temporary-eks" ? "Temporary AWS verification environment"
-            : environment === "local" ? "Local development environment" : "Environment information unavailable"}</span>
+          <span>{environmentLabel}</span>
         </footer>
       </div>
     </div>

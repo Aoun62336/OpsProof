@@ -1,6 +1,6 @@
 """Isolated, test-only HTTP latency fixture with no mutation endpoint.
 
-The workload's worker performs a real HTTP GET to this service in the M6 profile.
+The workload's worker performs a real HTTP GET to this service during a downstream latency trial.
 Delay is configured on the Pod, not by arbitrary incoming request parameters.
 """
 
@@ -21,7 +21,7 @@ class FixtureConfig(BaseSettings):
     )
 
 
-app = FastAPI(title="OpsProof M6 internal downstream fixture", docs_url=None, redoc_url=None)
+app = FastAPI(title="OpsProof downstream test service", docs_url=None, redoc_url=None)
 registry = CollectorRegistry()
 latency = Histogram(
     "opsproof_fixture_work_seconds",
@@ -46,7 +46,7 @@ def ready():
     if not FixtureConfig().enabled:
         from fastapi import HTTPException
 
-        raise HTTPException(503, "M6 fixture disabled")
+        raise HTTPException(503, "Downstream test service is disabled")
     return {"status": "ready"}
 
 
@@ -56,7 +56,7 @@ def work():
     if not settings.enabled:
         from fastapi import HTTPException
 
-        raise HTTPException(503, "M6 fixture disabled")
+        raise HTTPException(503, "Downstream test service is disabled")
     with latency.time():
         if settings.delay_ms:
             time.sleep(settings.delay_ms / 1000)
