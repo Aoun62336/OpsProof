@@ -205,13 +205,17 @@ def reuse(planned, runs, jobs_for_run, repository_id, current_run, same_workflow
             or (run.get("head_repository") or {}).get("id") != repository_id
         ):
             continue
+        successes = {}
         for job in jobs_for_run(run["id"]):
-            caller, separator, _ = job["name"].partition(" / ")
-            if (
-                separator
-                and caller in wanted
-                and job["conclusion"] == "success"
-                and same_workflow(run["head_sha"], SCOPES[wanted[caller]][1])
+            caller, separator, child = job["name"].partition(" / ")
+            if separator and caller in wanted and job["conclusion"] == "success":
+                successes.setdefault(caller, set()).add(child)
+        for caller, checked in successes.items():
+            scope = wanted[caller]
+            # Telemetry requires both the configuration and the runtime/security jobs.
+            expected = 2 if scope == "telemetry" else 1
+            if len(checked) == expected and same_workflow(
+                run["head_sha"], SCOPES[scope][1]
             ):
                 planned[wanted.pop(caller)]["run"] = False
                 print(f"Reused {caller} from run {run['id']}")

@@ -66,3 +66,17 @@ class ScopeTests(unittest.TestCase):
         self.assertTrue(planned["web"]["run"])
         reuse(planned, [run], jobs("success"), 12, 2, lambda *_: True)
         self.assertFalse(planned["web"]["run"])
+
+    def test_telemetry_requires_both_jobs_to_pass(self):
+        planned = plan(["observability/alerts.yml"], [], 28)
+        name = planned["telemetry"]["label"] + " / "
+        run = {"id": 1, "head_sha": "previous", "head_repository": {"id": 12}}
+        jobs = [
+            {"name": name + "configuration", "conclusion": "success"},
+            {"name": name + "runtime", "conclusion": "failure"},
+        ]
+        reuse(planned, [run], lambda _: jobs, 12, 2, lambda *_: True)
+        self.assertTrue(planned["telemetry"]["run"])
+        jobs[1]["conclusion"] = "success"
+        reuse(planned, [run], lambda _: jobs, 12, 2, lambda *_: True)
+        self.assertFalse(planned["telemetry"]["run"])
