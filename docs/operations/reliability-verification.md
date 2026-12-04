@@ -86,7 +86,7 @@ Execute sequentially and collect at least three independently passing trials per
 
 The retained operator checks deploy the existing reuse Helm contract, collect actual normal/delayed/recovered investigations, verify unsupported targeting and remove the owned resources. The image comparison uses the preserved baseline and candidate images with the same read-only protocol and limits. The deployed browser check covers authentication, CSRF, actual trial evidence, desktop/mobile navigation, accessibility and session revocation.
 
-Deterministic synthetic diagnosis uses the versioned dataset. The NVIDIA adapter subsequently passed its frozen 42-case development qualification; earlier Groq/Gemini failures remain historical evidence. Runtime AI stays disabled. See [the current decision](../engineering/advisory-evaluation.md). No provider rerun is needed for routine source verification. AWS acceptance remains owner-run.
+Deterministic synthetic diagnosis uses the versioned dataset. The NVIDIA adapter subsequently passed its frozen 42-case development qualification; earlier Groq/Gemini failures remain historical evidence. Runtime AI stays disabled. See [the current decision](../engineering/advisory-evaluation.md). No provider rerun is needed for routine source verification. Follow the AWS deployment verification procedure for account-specific checks.
 ```bash
 uv run --project apps/control-plane --locked python -m scripts.reliability.qualify --provider deterministic --output .runtime/reliability/acceptance/NEW_DETERMINISTIC_RESULT.json
 ```

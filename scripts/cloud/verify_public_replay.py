@@ -16,6 +16,7 @@ from scripts.cloud.public_site import (
     CSP,
     DOC_LINKS,
     IMAGE_PATHS,
+    REVIEWER_SECTIONS,
     ROBOTS,
     artifact_sha256,
     read_screenshot,
@@ -44,7 +45,7 @@ FORBIDDEN = {
     "link",
 }
 URL_ATTRIBUTES = {"src", "href", "action", "formaction", "srcdoc", "srcset", "poster", "ping"}
-SECTION_LINKS = {"#system", "#aws-deployment", "#local-results", "#reproduce"}
+SECTION_LINKS = {f"#{section}" for section, _ in REVIEWER_SECTIONS}
 
 
 class AuditParser(HTMLParser):

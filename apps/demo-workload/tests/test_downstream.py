@@ -1,4 +1,4 @@
-"""Bounded fail-closed M6 test-only downstream contract tests."""
+"""Tests for the bounded downstream latency fixture."""
 
 from unittest.mock import patch
 
@@ -41,3 +41,12 @@ def test_real_http_call_is_required():
     with patch("opsproof_demo.downstream.urlopen", return_value=Response()) as call:
         probe(enabled=True, url=ALLOWED_URL, timeout_ms=400, attempts=1)
         call.assert_called_once()
+
+
+def test_timeout_reports_the_downstream_failure_for_verification(caplog):
+    with (
+        patch("opsproof_demo.downstream.urlopen", side_effect=TimeoutError),
+        pytest.raises(RuntimeError, match="Downstream fixture unreachable"),
+    ):
+        probe(enabled=True, url=ALLOWED_URL, timeout_ms=400, attempts=1)
+    assert "Downstream request failed attempt=1 timeout_ms=400 error=TimeoutError" in caplog.text

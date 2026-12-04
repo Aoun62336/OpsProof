@@ -42,7 +42,7 @@ class Settings(BaseSettings):
         if self.environment == "temporary-eks" and (
             self.recovery_enabled or self.kubernetes_recovery_enabled or self.m6_arm_enabled
         ):
-            raise ValueError("Temporary EKS supports observation, not local recovery execution")
+            raise ValueError("Recovery actions must be disabled in the AWS EKS profile")
         return self
 
     model_config = SettingsConfigDict(

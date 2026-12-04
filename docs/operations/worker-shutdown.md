@@ -72,7 +72,7 @@ There should be no remaining project containers; named data volumes should remai
 Do not use `down -v`, `docker volume prune`, or delete database/storage directories.
 The shared external networks can remain without attached containers.
 
-## Repeatable shutdown drill
+## Repeatable shutdown verification
 
 With the full local stacks already running and no active work or worker hold:
 
@@ -80,7 +80,7 @@ With the full local stacks already running and no active work or worker hold:
 python -B scripts/compose/verify_shutdown.py
 ```
 
-This creates an eight-job experiment, stops the demo worker during a job, stops the
+This creates an eight-job experiment, stops the job worker during a job, stops the
 evidence worker while verification is pending, stops the other background roles,
 and restarts them. It checks exit code 0, retention of pending evidence, exact job
 IDs, one attempt per job, successful resumed verification, and idle shutdown of all
@@ -89,4 +89,4 @@ five background processes. It restores workers and saves evidence in
 use the sequence above afterward.
 
 See the [local evidence](../public/README.md#local-results-and-screenshots) for
-the recorded eight-job shutdown drill.
+the recorded eight-job shutdown verification.

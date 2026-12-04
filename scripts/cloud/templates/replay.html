@@ -1,27 +1,222 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>OpsProof | Engineering evidence</title><meta name="robots" content="noindex"/>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"/>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpsProof | Deployment and reliability evidence</title>
+<meta name="description" content="Explore OpsProof workload observations, verified reliability trials, and AWS EKS deployment evidence.">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <style>
-:root{color-scheme:light;--canvas:#f2f0e9;--surface:#fcfaf6;--ink:#202a25;--muted:#52645a;--line:#d7dbd2;--accent:#30453a}*{box-sizing:border-box}
-body{margin:0;background:var(--canvas);color:var(--ink);font:16px/1.65 system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif}
-main{max-width:1060px;margin:auto;padding:48px 24px 100px}header{border-bottom:1px solid var(--line);padding-bottom:28px;margin-bottom:32px}
-.eyebrow,.kicker{text-transform:uppercase;letter-spacing:.12em;color:var(--accent);font-size:.76rem;font-weight:700}
-h1{font-size:clamp(2rem,5vw,3.5rem);line-height:1.12;letter-spacing:-.035em;margin:.5rem 0}header p{max-width:730px;color:var(--muted)}
-.case{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:26px;margin:20px 0;box-shadow:0 4px 16px #122c1c0a}
-.case-top{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}.status{border:1px solid var(--line);border-radius:20px;padding:2px 12px;font-size:.8rem}
-h2{font-size:1.5rem;line-height:1.2;margin:.8rem 0}h3{font-size:1rem}dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:24px 0}
-dt{font-size:.76rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}dd{margin:3px 0;overflow-wrap:anywhere}code{font:12px/1.5 ui-monospace,monospace}
-summary{cursor:pointer;color:var(--accent);font-weight:700}summary:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
-footer{padding:30px 0;border-top:1px solid var(--line);font-size:.87rem;color:var(--muted)}.empty{padding:30px;border:1px dashed var(--line)}
-nav{display:flex;flex-wrap:wrap;gap:8px 22px;margin-bottom:28px}
-a{color:var(--accent);text-underline-offset:.18em}
-section{margin:0 0 42px;scroll-margin-top:20px}
-.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px}
-figure{margin:0;padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
-figure img{display:block;width:100%;height:auto;border-radius:5px}
-figcaption{padding-top:10px}
-figcaption p{margin:.25rem 0 0;color:var(--muted);font-size:.9rem}
-@media(max-width:600px){main{padding:28px 16px 60px}.case{padding:18px}dl{grid-template-columns:1fr}}
-</style></head><body><main><header><div class="eyebrow">OpsProof</div><h1>Deployment and reliability evidence</h1>
-<p>Reviewed results from controlled Kubernetes experiments and a temporary AWS deployment.</p></header>
-__OPSPROOF_CASES__<footer>Independent engineering demonstration. Synthetic and temporary test observations are not production availability or customer-impact claims.</footer></main></body></html>
+:root {
+  color-scheme: light;
+  --forest: #121d19;
+  --forest-soft: #30453a;
+  --porcelain: #f2f0e9;
+  --paper: #fcfaf6;
+  --ink: #202a25;
+  --muted: #52645a;
+  --line: #d7dbd2;
+  --bronze: #b18f75;
+  --sidebar: 15.125rem;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--porcelain);
+  font: 1rem/1.6 system-ui, "Segoe UI", sans-serif;
+}
+a { color: var(--forest-soft); text-underline-offset: .2em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+h1, h2, h3, h4, p { margin: 0; }
+h2 { font-size: clamp(2rem, 4vw, 2.875rem); line-height: 1.12; letter-spacing: -.04em; }
+h3 { font-size: 1.125rem; line-height: 1.35; }
+p { color: var(--muted); }
+.workspace {
+  display: grid;
+  grid-template-columns: var(--sidebar) minmax(0, 1fr);
+  min-height: 100vh;
+}
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  background: var(--forest);
+  color: #f4f0e7;
+  padding: 1.75rem .875rem;
+  border-right: 1px solid var(--forest-soft);
+}
+.brand { display: flex; align-items: center; gap: .6875rem; padding: 0 .5rem; }
+.brand-symbol {
+  display: grid;
+  place-items: center;
+  width: 2.625rem;
+  height: 2.625rem;
+  border: 1px solid #a6b2a6;
+  border-radius: .5625rem;
+  font: 1.125rem Georgia, serif;
+  letter-spacing: -.065em;
+}
+.brand strong { display: block; line-height: 1.25; font-size: 1.25rem; letter-spacing: -.035em; }
+.brand small {
+  display: block;
+  color: #d3dbd0;
+  font: .6875rem/1.6 ui-monospace, Consolas, monospace;
+  letter-spacing: .055em;
+  text-transform: uppercase;
+}
+.navigation { display: grid; gap: .3125rem; margin-top: 2.5rem; }
+.navigation a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: .5rem .7rem;
+  border-left: .1875rem solid transparent;
+  border-radius: .5rem;
+  font-size: .9375rem;
+  text-decoration: none;
+  color: #edece5;
+}
+.navigation a:hover { background: #203129; }
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  padding: 1.125rem clamp(1rem, 3.5vw, 3rem);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.topbar h1 { font-size: 1rem; font-weight: 650; }
+.topbar span { font-size: .875rem; color: var(--muted); }
+main, footer { margin: 0 auto; max-width: 84rem; }
+main { padding: clamp(1.25rem, 4vw, 3.5rem) clamp(1rem, 3.5vw, 3rem); }
+.view { scroll-margin-top: 1rem; }
+.view + .view { margin-top: 3rem; }
+.view-heading { margin-bottom: 1.75rem; }
+.view-heading p { margin-top: .625rem; max-width: 48rem; }
+.metrics, .panel-grid, .gallery, .trial-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .9375rem;
+}
+.trial-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.metrics { margin: 0 0 1.25rem; }
+.panel, .metrics > div, .gallery figure, .case, .empty {
+  padding: 1.125rem;
+  border: 1px solid var(--line);
+  border-radius: .625rem;
+  background: var(--paper);
+  min-width: 0;
+}
+.metrics dt { color: var(--muted); font-size: .9375rem; }
+.metrics dd { margin: 0; overflow-wrap: anywhere; }
+.metrics dd:first-of-type {
+  margin: .25rem 0 .125rem;
+  font-size: 1.875rem;
+  line-height: 1.35;
+  color: var(--ink);
+  font-weight: 650;
+  letter-spacing: -.045em;
+}
+.metrics dd + dd { color: var(--muted); font-size: .875rem; }
+.metrics small { font-size: .9375rem; color: var(--muted); font-weight: 500; letter-spacing: 0; }
+.panel p, .case p { margin-top: .5rem; }
+.job-flow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  list-style: none;
+  margin: .875rem 0;
+  padding: 0;
+  gap: .875rem;
+}
+.job-flow li { border-left: .125rem solid var(--line); padding-left: .75rem; }
+.job-flow span { display: block; color: var(--muted); }
+.job-flow strong { display: block; margin-bottom: .125rem; }
+.case-top { display: flex; align-items: flex-start; justify-content: space-between; gap: .625rem; flex-wrap: wrap; }
+.status {
+  border: 1px solid var(--line);
+  border-radius: .35rem;
+  padding: .125rem .45rem;
+  color: var(--muted);
+  font-size: .875rem;
+}
+.status--succeeded { background: #e0eee5; color: #145932; border-color: #bfd5c4; }
+.case .case-context { font-size: .875rem; margin-top: .75rem; }
+details { margin-top: .75rem; border-top: 1px solid var(--line); padding-top: .625rem; }
+summary { font-weight: 610; color: var(--forest-soft); cursor: pointer; }
+details h4 { margin-top: .75rem; }
+details ul { padding-left: 1.25rem; margin: .35rem 0 .75rem; }
+details dl { margin: .75rem 0 0; }
+details dl > div { margin-top: .5rem; }
+details dt { font-size: .875rem; color: var(--muted); }
+details dd { margin: 0; overflow-wrap: anywhere; }
+code { font: .875rem/1.4 ui-monospace, Consolas, monospace; }
+.gallery figure { margin: 0; }
+.gallery img { display: block; width: 100%; height: auto; border-radius: .3125rem; }
+figcaption { margin-top: .75rem; }
+figcaption p { margin-top: .25rem; }
+.teardown { margin-top: 1rem; }
+.guide-links { list-style: none; margin: 0; padding: 0; }
+.guide-links li + li { border-top: 1px solid var(--line); }
+.guide-links a { display: block; padding: .5rem 0; }
+footer { padding: 0 clamp(1rem, 3.5vw, 3rem) 1.5rem; color: var(--muted); font-size: .875rem; }
+@supports selector(main:has(.view:target)) {
+  .workspace:has(.navigation) main:not(:has(:target)) > .view:not(:first-child),
+  main:has(:target) > .view:not(:target, :has(:target)) { display: none; }
+  main > .view:target, main > .view:has(:target) { margin-top: 0; }
+  body:not(:has(main :target)) .navigation a[href="#system"],
+  body:has(#system:target, #system :target) .navigation a[href="#system"],
+  body:has(#workloads:target, #workloads :target) .navigation a[href="#workloads"],
+  body:has(#local-results:target, #local-results :target) .navigation a[href="#local-results"],
+  body:has(#aws-deployment:target, #aws-deployment :target) .navigation a[href="#aws-deployment"],
+  body:has(#reproduce:target, #reproduce :target) .navigation a[href="#reproduce"] {
+    background: var(--forest-soft);
+    border-left-color: var(--bronze);
+    color: #fff;
+    font-weight: 650;
+  }
+}
+@media (max-width: 72rem) {
+  .gallery, .panel-grid, .job-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 50rem) {
+  .workspace { display: block; }
+  .sidebar { position: static; height: auto; padding: .875rem; }
+  .navigation {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    margin-top: .875rem;
+  }
+  .topbar { padding-block: .75rem; }
+}
+@media (max-width: 38rem) {
+  .metrics, .panel-grid, .gallery, .trial-grid, .job-flow { grid-template-columns: minmax(0, 1fr); }
+  .view-heading { margin-bottom: 1.125rem; }
+}
+</style>
+</head>
+<body>
+<div class="workspace">
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-symbol" aria-hidden="true">OP</span>
+      <div><strong>OpsProof</strong><small>Reliability operations</small></div>
+    </div>
+    __OPSPROOF_NAV__
+  </aside>
+  <div>
+    <header class="topbar">
+      <h1>Reviewer workspace</h1><span>Recorded evidence</span>
+    </header>
+    <main>
+      __OPSPROOF_CASES__
+    </main>
+    <footer>Each result applies to its recorded environment and test conditions.</footer>
+  </div>
+</div>
+</body>
+</html>

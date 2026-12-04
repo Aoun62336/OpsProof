@@ -1,8 +1,8 @@
-# Terraform roots for the temporary AWS profile
+# Terraform roots for AWS EKS
 
 Run from the repository root. Each subdirectory is an independent Terraform
 root with its own state. Start with the
-[AWS deployment runbook](../../docs/cloud/owner-deployment-session.md) and use
+[AWS deployment runbook](../../docs/cloud/deploy-eks.md) and use
 [Terraform operations](../../docs/cloud/terraform-operations.md) for native
 validation, private inputs, initialization, and saved plans.
 

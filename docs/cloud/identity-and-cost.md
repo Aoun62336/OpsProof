@@ -9,7 +9,7 @@ AWS deployment role.
 
 ## Browser sign-in and role assumption
 
-The AWS exercise used an AWS CLI browser login into a source profile and role
+The AWS deployment used an AWS CLI browser login into a source profile and role
 assumption through the deployment profile. Use AWS CLI v2.32.0 or newer for
 `aws login`, an authorized non-root source identity, and a deployment role
 whose trust and identity policies the account owner has reviewed. For console
@@ -45,7 +45,7 @@ Confirm two available Mumbai Availability Zones, the planned worker instance typ
 and EC2 vCPU quota, and the account's service restrictions. Check the exact
 Kubernetes version, six EKS add-on builds and their configuration schemas, and
 orderable Single-AZ PostgreSQL for the selected instance class and storage.
-Use the [deployment runbook](owner-deployment-session.md#check-account-and-regional-offerings)
+Use the [deployment runbook](deploy-eks.md#check-account-and-regional-offerings)
 for CLI checks. Capture outcomes privately. Check that the operator's current
 public IPv4 CIDR and the role match the Terraform inputs.
 

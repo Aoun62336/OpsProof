@@ -94,11 +94,10 @@ export function ReportsPage() {
             AUDIT & EVIDENCE
           </p>
 
-          <h1>Evidence archive</h1>
+          <h1>Experiment evidence</h1>
 
           <p className="page-description">
-            Inspectable results, including
-            unsuccessful experiments.
+            Recorded experiment outcomes, including failures.
           </p>
         </div>
       </header>

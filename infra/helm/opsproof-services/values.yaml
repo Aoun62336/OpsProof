@@ -2,7 +2,7 @@ component: "" # must be demo or control
 image:
   repository: "" # explicit local imported or published immutable image
   tag: ""
-  digest: "" # optional reviewed sha256 digest for M7 releases
+  digest: "" # reviewed SHA-256 digest for registry releases
   pullPolicy: IfNotPresent
 telemetry:
   metricsHeadlessEnabled: true
@@ -43,24 +43,24 @@ autoscaling:
     lagCount: 2
   hpa:
     enabled: false
-    rolloutTargetEnabled: false # M6 opt-in; HPA owns Rollout /scale, not a second Deployment
+    rolloutTargetEnabled: false # Opt in to HPA ownership of the Rollout scale subresource
     minReplicas: 1
     maxReplicas: 2
     cpuUtilization: 70
 
-# M6 test-only, disabled by default. No arbitrary downstream URL input.
+# Downstream test service, disabled by default. No arbitrary downstream URL input.
 demoDownstream:
   enabled: false
   delayMs: 0
 m6DependencyProbeEnabled: false
 
-# M6 ledger: opt-in only, API cannot execute faults.
+# Trial ledger is opt-in. Fault execution uses a separate runner.
 m6:
   enabled: false
   armEnabled: false
   trialWorkerEnabled: false
   reuseEnabled: false
-  runtimeSecretName: "" # Required when M6 is enabled; overrides only the nonowner DB URL
+  runtimeSecretName: "" # Required when the trial ledger is enabled; overrides only the nonowner DB URL
 
 # Optional cloud connections preserve all local defaults and ledger guards.
 controlRdsTls:

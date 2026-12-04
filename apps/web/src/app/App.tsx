@@ -85,7 +85,6 @@ export default function App() {
   return (
     <BrowserRouter>
       <AppShell onSignOut={signOut}
-        environment={capabilities.data?.environment}
         environmentLabel={capabilities.data?.environment_label}>
         <Routes>
           <Route path="/workloads" element={<KubernetesPage view="Workloads" />} />

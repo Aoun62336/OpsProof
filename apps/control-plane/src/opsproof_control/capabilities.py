@@ -13,5 +13,5 @@ def environment_description(config) -> dict:
     kind = getattr(config, "environment", "local")
     return {
         "environment": kind,
-        "environment_label": "Temporary EKS" if kind == "temporary-eks" else "Local sandbox",
+        "environment_label": "AWS EKS" if kind == "temporary-eks" else "Local",
     }

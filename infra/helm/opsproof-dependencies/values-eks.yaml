@@ -1,4 +1,4 @@
-# EKS-specific storage profile. Do not change the existing M5 local-path default.
+# EKS-specific storage profile. Do not change the local-path default.
 postgres:
   storageClassName: opsproof-ebs-gp3
   storage: 2Gi

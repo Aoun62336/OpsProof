@@ -19,7 +19,7 @@ HOSTS = {"demo-deps-postgres", "demo-deps-postgres.opsproof-demo.svc.cluster.loc
 
 def probe(config):
     if not getattr(config, "m6_dependency_probe_enabled", False):
-        raise HTTPException(status_code=404, detail="M6 dependency probe is disabled")
+        raise HTTPException(status_code=404, detail="Dependency probe is disabled")
     fields = conninfo_to_dict(config.database_url)
     if (
         fields.get("host") not in HOSTS
@@ -28,9 +28,11 @@ def probe(config):
         or fields.get("hostaddr")
         or fields.get("service")
     ):
-        raise HTTPException(status_code=409, detail="M6 requires the fixed local demo database")
+        raise HTTPException(
+            status_code=409, detail="Dependency probe requires the local job database"
+        )
     if not LIMIT.acquire(blocking=False):
-        raise HTTPException(status_code=503, detail="M6 probe capacity unavailable")
+        raise HTTPException(status_code=503, detail="Dependency probe capacity unavailable")
     try:
         with trace.get_tracer(__name__).start_as_current_span(
             "opsproof.database.probe",

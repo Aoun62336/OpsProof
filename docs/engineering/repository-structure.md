@@ -12,7 +12,7 @@ run source checks. For system behavior see the
 | Python and web development | Git, Python 3.14, uv 0.13.7, Node.js 24, npm. Use the committed Python and npm lockfiles. |
 | Source and infrastructure checks | Helm 4.1.4 and Terraform 1.17.1 are the versions used by CI. The native secret-scanner version and checksums are in `scripts/security_tools.py`. |
 | Local runtime | Docker with Linux containers, k3d, kubectl, and Helm. The local preflight checks installation, context prerequisites, and resource headroom. |
-| AWS release and deployment | AWS CLI, GitHub CLI, jq, and the infrastructure tools above. See [release](release.md) and the [AWS runbook](../cloud/owner-deployment-session.md). |
+| AWS release and deployment | AWS CLI, GitHub CLI, jq, and the infrastructure tools above. See [release](release.md) and the [AWS runbook](../cloud/deploy-eks.md). |
 | Load trials | k6 and a reviewed local deployment. Use the [trial protocol](../operations/reliability-verification.md). |
 
 ## Bootstrap a clean checkout
@@ -46,7 +46,7 @@ packages, and another workspace's runtime files are local state.
 | Path | Responsibility |
 | --- | --- |
 | `apps/control-plane/` | Authenticated API, experiment and incident state, action/evidence workers, migrations, and tests. |
-| `apps/demo-workload/` | Demo job API, PostgreSQL job state, durable outbox, Redis Streams dispatcher, workers and tests. |
+| `apps/demo-workload/` | Job API, PostgreSQL job state, durable outbox, Redis Streams dispatcher, workers and tests. |
 | `apps/web/` | Operator console, unit and browser checks, build and serving configuration. |
 | `apps/edge-proof/` | Isolated public static probe. |
 | `infra/` | Terraform roots, deployment profiles, controller policy, local cluster config, and emulator packaging. |
@@ -56,11 +56,13 @@ packages, and another workspace's runtime files are local state.
 
 Use existing module and test naming conventions. API routes, Helm keys,
 migration revisions, acknowledgment strings, and benchmark identities are
-compatibility contracts.
+compatibility contracts. Use **job processing workload** and **operator console**
+for reader-facing descriptions. Use the exact resource, API, or schema name
+when documenting a command or integration.
 
 ## Generated files and retention
 
-Keep source, config, migrations, locks, and curated proof in Git. Current
+Keep source, config, migrations, locks, and curated evidence in Git. Current
 private results belong under ignored `.runtime`. The external tool/cache
 directory is `%LOCALAPPDATA%/OpsProof` on Windows and
 `${XDG_CACHE_HOME:-~/.cache}/opsproof` on Linux, with the optional

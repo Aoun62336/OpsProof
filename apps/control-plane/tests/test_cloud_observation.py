@@ -28,7 +28,7 @@ def config(**overrides):
     "flag", ["recovery_enabled", "kubernetes_recovery_enabled", "m6_arm_enabled"]
 )
 def test_cloud_configuration_cannot_enable_local_actuators(flag):
-    with pytest.raises(ValidationError, match="Temporary EKS"):
+    with pytest.raises(ValidationError, match="AWS EKS"):
         config(**{flag: True})
 
 
@@ -55,7 +55,7 @@ def test_observation_and_history_are_authenticated_and_read_only(monkeypatch):
         assert response.json()["recovery_enabled"] is False
         assert client.get("/api/v1/kubernetes/recoveries", headers=headers).status_code == 200
         capabilities = client.get("/api/v1/capabilities", headers=headers).json()
-        assert capabilities["environment_label"] == "Temporary EKS"
+        assert capabilities["environment_label"] == "AWS EKS"
         assert capabilities["kubernetes_observation_enabled"] is True
         assert capabilities["kubernetes_recovery_enabled"] is False
         response = client.post(

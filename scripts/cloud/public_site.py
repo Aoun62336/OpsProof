@@ -22,10 +22,17 @@ CSP = (
     "base-uri 'none'; form-action 'none'"
 )
 REPO = "https://github.com/Aoun62336/OpsProof"
+REVIEWER_SECTIONS = (
+    ("system", "Overview"),
+    ("workloads", "Workloads"),
+    ("local-results", "Reliability trials"),
+    ("aws-deployment", "Deployment evidence"),
+    ("reproduce", "Reproduce"),
+)
 DOC_LINKS = {
     "System architecture": f"{REPO}/blob/main/docs/architecture/system.md",
     "Local Kubernetes setup": f"{REPO}/blob/main/docs/operations/local-platform.md",
-    "AWS deployment and teardown guide": f"{REPO}/blob/main/docs/cloud/owner-deployment-session.md",
+    "AWS deployment and teardown guide": f"{REPO}/blob/main/docs/cloud/deploy-eks.md",
     "Benchmark and deployment evidence": f"{REPO}/blob/main/docs/public/README.md",
 }
 

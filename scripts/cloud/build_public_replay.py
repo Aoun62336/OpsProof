@@ -15,6 +15,7 @@ from pathlib import Path
 from scripts.cloud.public_site import (
     DOC_LINKS,
     IMAGE_PATHS,
+    REVIEWER_SECTIONS,
     ROBOTS,
     SCREENSHOT_DIR,
     SCREENSHOTS,
@@ -31,6 +32,11 @@ CASES = frozenset(
         "misleading_evidence",
     }
 )
+ENVIRONMENT_LABELS = {
+    "local-compose": "Local Docker Compose",
+    "local-k3d": "Local Kubernetes",
+    "temporary-eks": "AWS EKS",
+}
 FIELDS = frozenset(
     {
         "id",
@@ -71,7 +77,8 @@ def validate_case(obj: dict) -> dict:
         raise ValueError("Evidence requires exact allowlisted schema; no raw log fields")
     if obj["scenario"] not in CASES:
         raise ValueError("Unknown scenario")
-    if obj["environment"] not in ("local-compose", "local-k3d", "temporary-eks"):
+    environment = obj["environment"]
+    if not isinstance(environment, str) or environment not in ENVIRONMENT_LABELS:
         raise ValueError("Environment identity must be explicit")
     if obj["status"] not in ("succeeded", "failed", "aborted", "indeterminate", "blocked"):
         raise ValueError("Unsupported result status")
@@ -99,7 +106,7 @@ def validate_case(obj: dict) -> dict:
     return obj
 
 
-def render_deployment(record: dict) -> str:
+def render_deployment(record: dict, trial_count: int) -> tuple[str, str, str]:
     fields = {"checked_utc", "identities_checked", "identities_absent", "screenshots"}
     if not isinstance(record, dict) or set(record) != fields:
         raise ValueError("Expected only the public teardown summary and screenshot captions")
@@ -113,6 +120,7 @@ def render_deployment(record: dict) -> str:
         raise ValueError("Expected captions for every approved screenshot")
     seen = set()
     figures = []
+    captions = {}
     for capture in captures:
         if not isinstance(capture, dict) or set(capture) != {"file", "title", "caption"}:
             raise ValueError("Expected only a public screenshot filename, title, and caption")
@@ -122,38 +130,71 @@ def render_deployment(record: dict) -> str:
         seen.add(filename)
         title = html.escape(text(capture["title"], 90))
         caption = html.escape(text(capture["caption"], 300))
+        captions[filename] = (title, caption)
         image = f"{SCREENSHOT_DIR}/{filename}"
         figures.append(
             f'<figure><a href="{image}"><img loading="lazy" src="{image}" alt="{title}"></a>'
             f"<figcaption><strong>{title}</strong><p>{caption}</p></figcaption></figure>"
         )
 
-    return f'''
-<nav aria-label="Evidence sections">
-  <a href="#system">System</a>
-  <a href="#aws-deployment">AWS deployment</a>
-  <a href="#local-results">Local results</a>
-  <a href="#reproduce">Reproduce</a>
-</nav>
-<section id="system">
-  <h2>System</h2>
-  <p>The private operator console uses a control API and durable evidence ledger.
-  The demo API records jobs in PostgreSQL. A dispatcher publishes to Redis Streams and
-  workers process the jobs. Prometheus, Loki, and Tempo capture metrics, logs, and traces.</p>
-  <p>The separate AWS public path served a static probe through an API Gateway HTTP API
-  and an internal load balancer reached over a VPC link.</p>
-  <p><a href="{DOC_LINKS["System architecture"]}">View the architecture diagram</a></p>
-</section>
-<section id="aws-deployment">
-  <h2>Temporary AWS deployment</h2>
-  <p>On December 2, 2026, OpsProof ran on EKS in Mumbai with two managed node groups and a
-  Single-AZ RDS PostgreSQL database for the control plane.</p>
+    overview = f"""
+<section id="system" class="view" tabindex="-1">
+  <header class="view-heading">
+    <h2>Overview</h2>
+    <p>Review job processing, controlled recovery, and the verified AWS EKS deployment.</p>
+  </header>
+  <dl class="metrics">
+    <div><dt>Reliability trials</dt><dd>{trial_count}</dd><dd>Reviewed local results</dd></div>
+    <div><dt>Deployment screenshots</dt><dd>{len(figures)}</dd><dd>Recorded on AWS EKS</dd></div>
+    <div><dt>Resources verified absent</dt><dd>{absent}<small> / {checked}</small></dd>
+    <dd>Post-teardown inventory</dd></div>
+  </dl>
+  <div class="panel">
+    <h3>How jobs are processed</h3>
+    <ol class="job-flow">
+      <li><strong>Job API</strong><span>Accepts job requests.</span></li>
+      <li><strong>PostgreSQL</strong><span>Records jobs with a durable outbox.</span></li>
+      <li><strong>Redis Streams</strong><span>Queues work published by the dispatcher.</span></li>
+      <li><strong>Job worker</strong><span>Processes jobs and records outcomes.</span></li>
+    </ol>
+    <p><a href="{DOC_LINKS["System architecture"]}">Read the system architecture</a></p>
+  </div>
+</section>"""
+    workload_cards = []
+    for filename in (
+        "worker-readiness.png",
+        "queue-burst-verification.png",
+        "read-only-runbooks.png",
+    ):
+        title, caption = captions[filename]
+        workload_cards.append(
+            f'<div class="panel"><h3>{title}</h3><p>{caption}</p>'
+            f'<p><a href="{SCREENSHOT_DIR}/{filename}">View capture</a></p></div>'
+        )
+    workloads = f"""
+<section id="workloads" class="view" tabindex="-1">
+  <header class="view-heading">
+    <h2>Workloads</h2>
+    <p>Recorded worker observations and job results from the AWS EKS deployment.</p>
+  </header>
+  <div class="panel-grid">{"".join(workload_cards)}</div>
+</section>"""
+    deployment = f"""
+<section id="aws-deployment" class="view" tabindex="-1">
+  <header class="view-heading">
+    <h2>AWS EKS deployment verification</h2>
+    <p>On December 2, 2026, OpsProof ran on EKS in Mumbai with two managed node groups and a
+    Single-AZ RDS PostgreSQL database for the control plane.</p>
+  </header>
   <div class="gallery">{"".join(figures)}</div>
-  <h3>Verified teardown</h3>
-  <p>At {audited}, the post-destroy audit verified that all
-  <strong>{checked} recorded deployment resource identities were absent</strong>.
-  It reported <strong>{checked - absent} outstanding</strong> within that inventory.</p>
-</section>'''
+  <div class="panel teardown">
+    <h3>Verified teardown</h3>
+    <p>At {audited}, the audit verified that all
+    <strong>{checked} recorded deployment resource identities were absent</strong>.
+    It reported <strong>{checked - absent} outstanding</strong> within that inventory.</p>
+  </div>
+</section>"""
+    return overview, workloads, deployment
 
 
 def build(cases: list[dict], *, require_all: bool = False, deployment: dict | None = None) -> str:
@@ -178,18 +219,25 @@ def build(cases: list[dict], *, require_all: bool = False, deployment: dict | No
         findings = "".join(f"<li>{e(line)}</li>" for line in case["findings"])
         sections.append(f"""<article class="case"
  data-scenario="{e(case["scenario"])}" id="{e(case["id"])}">
-  <div class="case-top">
-  <span class="kicker">{e(case["scenario"].replace("_", " "))}</span>
-  <span class="status">{e(case["status"])}</span></div>
-  <h3>{e(case["title"])}</h3><p class="summary">{e(case["summary"])}</p>
-  <dl><div><dt>Environment</dt><dd>{e(case["environment"])}</dd></div>
-  <div><dt>Recorded UTC</dt><dd>{e(case["observed_utc"])}</dd></div>
-  <div><dt>Source revision</dt><dd><code>{e(case["source_commit"])}</code></dd></div>
-  <div><dt>Tested source tree</dt><dd><code>{e(case["source_tree_sha256"])}</code>
-  ({"uncommitted changes included" if case["source_dirty"] else "clean checkout"})</dd></div>
-  <div><dt>Evidence SHA-256</dt><dd><code>{e(case["source_evidence_sha256"])}</code></dd></div></dl>
-  <details><summary>Observations and limitations</summary><h4>Observations</h4><ul>{findings}</ul>
-  <h4>Limitations</h4><p>{e(case["limitations"])}</p></details>
+  <header class="case-top">
+    <h3>{e(case["title"])}</h3>
+    <span class="status status--{e(case["status"])}">{e(case["status"].capitalize())}</span>
+  </header>
+  <p>{e(case["summary"])}</p>
+  <p class="case-context">{e(ENVIRONMENT_LABELS[case["environment"]])} |
+    <time datetime="{e(case["observed_utc"])}">{e(case["observed_utc"][:10])}</time></p>
+  <details>
+    <summary>Observations, scope and provenance</summary>
+    <h4>Observations</h4><ul>{findings}</ul>
+    <h4>Limitations</h4><p>{e(case["limitations"])}</p>
+    <dl>
+      <div><dt>Recorded UTC</dt><dd>{e(case["observed_utc"])}</dd></div>
+      <div><dt>Source revision</dt><dd><code>{e(case["source_commit"])}</code></dd></div>
+      <div><dt>Tested source tree</dt><dd><code>{e(case["source_tree_sha256"])}</code>
+      ({"uncommitted changes included" if case["source_dirty"] else "clean checkout"})</dd></div>
+      <div><dt>Evidence SHA-256</dt><dd><code>{e(case["source_evidence_sha256"])}</code></dd></div>
+    </dl>
+  </details>
 </article>""")
     main = (
         "\n".join(sections)
@@ -201,19 +249,38 @@ def build(cases: list[dict], *, require_all: bool = False, deployment: dict | No
     )
     template = Path(__file__).with_name("templates") / "replay.html"
     local = (
-        '<section id="local-results"><h2>Local reliability evidence</h2>'
-        "<p>The cases document bounded local experiments. The repository evidence page "
-        "contains the separate local Kubernetes scaling benchmark and methodology.</p>"
-        f"{main}</section>"
+        '<section id="local-results" class="view" tabindex="-1">'
+        '<header class="view-heading"><h2>Reliability trials</h2>'
+        "<p>Each result describes a controlled local trial and its recorded source revision.</p>"
+        "</header>"
+        f'<div class="trial-grid">{main}</div></section>'
     )
+    nav = ""
     content = local
     if deployment is not None:
-        links = "".join(f'<li><a href="{url}">{label}</a></li>' for label, url in DOC_LINKS.items())
-        reproduce = (
-            f'<section id="reproduce"><h2>Reproduce the checks</h2><ul>{links}</ul></section>'
+        nav = (
+            '<nav class="navigation" aria-label="Reviewer workspace">'
+            + "".join(f'<a href="#{section}">{label}</a>' for section, label in REVIEWER_SECTIONS)
+            + "</nav>"
         )
-        content = render_deployment(deployment) + local + reproduce
-    return template.read_text(encoding="utf-8").replace("__OPSPROOF_CASES__", content, 1)
+        links = "".join(
+            f'<li><a href="{url}">{label}</a></li>'
+            for label, url in DOC_LINKS.items()
+            if label != "System architecture"
+        )
+        reproduce = (
+            '<section id="reproduce" class="view" tabindex="-1">'
+            '<header class="view-heading"><h2>Reproduce the checks</h2>'
+            "<p>Setup instructions, validation procedures, and benchmark methodology.</p></header>"
+            f'<div class="panel"><ul class="guide-links">{links}</ul></div></section>'
+        )
+        overview, workloads, deployment_evidence = render_deployment(deployment, len(sections))
+        content = overview + workloads + local + deployment_evidence + reproduce
+    return (
+        template.read_text(encoding="utf-8")
+        .replace("__OPSPROOF_NAV__", nav, 1)
+        .replace("__OPSPROOF_CASES__", content, 1)
+    )
 
 
 def build_site(curated_input: Path, site_dir: Path) -> None:

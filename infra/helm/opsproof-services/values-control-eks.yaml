@@ -1,4 +1,4 @@
-# Apply only with reviewed post-M6 control chart; not a standalone values file.
+# Layer on the control plane values when deploying to AWS EKS.
 component: control
 controlRdsTls:
   enabled: true

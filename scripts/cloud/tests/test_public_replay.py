@@ -87,6 +87,24 @@ class ArtifactTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "unapproved|Unapproved"):
                     audit_site(self.site)
 
+    def test_reviewer_workspace_exposes_only_read_only_navigation(self):
+        page = (self.site / "index.html").read_text(encoding="utf-8")
+        self.assertIn("Reviewer workspace", page)
+        self.assertIn('href="#workloads"', page)
+        self.assertIn('href="#local-results"', page)
+        self.assertNotIn("Sign in", page)
+        self.assertNotIn("/api/", page)
+        index = self.site / "index.html"
+        for markup in (
+            '<form><input type="password"></form>',
+            '<a href="/api/v1/auth/session">Refresh session</a>',
+            '<script>fetch("/api/v1/kubernetes/recoveries")</script>',
+        ):
+            with self.subTest(markup=markup):
+                index.write_text(page.replace("</body>", markup + "</body>"), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "Forbidden|unapproved URL"):
+                    audit_site(self.site)
+
     def test_teardown_and_caption_validation(self):
         deployment = json.loads((PUBLIC / "aws-deployment.json").read_text(encoding="utf-8"))
         cases = json.loads((PUBLIC / "cases.json").read_text(encoding="utf-8"))

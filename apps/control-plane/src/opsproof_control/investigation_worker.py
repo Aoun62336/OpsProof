@@ -83,7 +83,7 @@ def collect(incident: dict, run_id: UUID | None) -> Snapshot:
             facts["api_ready"] = response.status_code == 200
         except httpx.HTTPError:
             facts["api_ready"] = False
-            errors.append("Demo readiness unavailable")
+            errors.append("Job API readiness unavailable")
         try:
             checkpoint()
             response = client.get("/api/v1/stats")
@@ -95,7 +95,7 @@ def collect(incident: dict, run_id: UUID | None) -> Snapshot:
                     raise ValueError("Invalid job counts")
                 facts[key] = value
         except httpx.HTTPError, ValueError, KeyError, TypeError:
-            errors.append("Demo job counts unavailable")
+            errors.append("Job counts unavailable")
         try:
             checkpoint()
             response = client.get(
@@ -114,7 +114,7 @@ def collect(incident: dict, run_id: UUID | None) -> Snapshot:
                 raise ValueError("Invalid hold state")
             facts.update(worker_paused=state["paused"], hold_ttl_seconds=state["ttl_seconds"])
         except httpx.HTTPError, ValueError, KeyError, TypeError:
-            errors.append("Demo hold state unavailable")
+            errors.append("Job worker hold state unavailable")
     try:
         with httpx.Client(base_url=config.prometheus_url, timeout=3, trust_env=False) as client:
             # timestamp(up) returns the underlying sample time, not the query evaluation time.

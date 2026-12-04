@@ -23,7 +23,7 @@ Completion and observation timestamps are Unix seconds.
 | Application HTTP p95 | Above 1 second at more than 0.1 requests per second over five minutes |
 
 The [alert rules](../../observability/alerts.yml) own the exact expressions,
-hold times, and severity. These are demonstration objectives. HTTP objectives
+hold times, and severity. These thresholds apply to the controlled workload. HTTP objectives
 exclude health and metrics paths. Asynchronous job completion has its own
 measurements. The rules also cover dependencies, partial replica availability,
 telemetry backends, notification failures, and Collector export pressure.
@@ -37,8 +37,8 @@ with a trace ID and no retained trace. Treat trace lookup as its own check.
 Control runs have run IDs, and demos have job IDs. Credential values and
 baggage are excluded from propagation.
 
-The [AWS evidence](../public/README.md#temporary-aws-deployment) includes a Loki
-completion log and a separate sampled Tempo trace spanning the demo API,
+The [AWS evidence](../public/README.md#aws-eks-deployment-verification) includes a Loki
+completion log and a separate sampled Tempo trace spanning the Job API,
 dispatcher and worker. The alert screenshot captures a configured rule in its
 inactive state. Notification delivery requires a separate firing and receipt.
 

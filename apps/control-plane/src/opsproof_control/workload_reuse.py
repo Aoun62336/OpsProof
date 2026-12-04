@@ -15,7 +15,7 @@ from .reliability_diagnosis import Observation, deterministic_reliability
 
 BASE = "http://reuse-target.opsproof-reuse-test.svc.cluster.local:8080"
 router = APIRouter(
-    prefix="/api/v1/m6/reuse", tags=["M6 second workload"], dependencies=[Depends(authorize)]
+    prefix="/api/v1/m6/reuse", tags=["Workload observations"], dependencies=[Depends(authorize)]
 )
 
 
@@ -62,7 +62,7 @@ def collect():
 def investigate():
     config = settings()
     if not config.m6_enabled or not config.m6_reuse_enabled:
-        raise HTTPException(status_code=404, detail="M6 reuse observation is disabled")
+        raise HTTPException(status_code=404, detail="Secondary workload observation is disabled")
     facts, finding = collect()
     identifier = uuid4()
     with pool().connection() as conn:
@@ -84,7 +84,7 @@ def investigate():
 def history():
     config = settings()
     if not config.m6_enabled or not config.m6_reuse_enabled:
-        raise HTTPException(status_code=404, detail="M6 reuse observation is disabled")
+        raise HTTPException(status_code=404, detail="Secondary workload observation is disabled")
     with pool().connection() as conn:
         return conn.execute(
             "SELECT * FROM m6_reuse_observations ORDER BY observed_at DESC LIMIT 30"

@@ -97,7 +97,7 @@ def test_probe_concurrency_is_limited(monkeypatch):
         with TestClient(api.app) as client:
             response = client.get("/api/v1/internal/dependency-probe", headers=headers)
         assert response.status_code == 503
-        assert response.json() == {"detail": "M6 probe capacity unavailable"}
+        assert response.json() == {"detail": "Dependency probe capacity unavailable"}
     finally:
         dependency_probe.LIMIT.release()
         dependency_probe.LIMIT.release()

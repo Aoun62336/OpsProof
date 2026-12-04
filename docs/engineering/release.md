@@ -18,7 +18,7 @@ Both run from reviewed `main`. An AWS deployment is a separate procedure.
 4. Inspect registry access and verify both attestations for each exact digest
    before using the manifest for deployment.
 
-The December 2, 2026 AWS exercise used the historical five-image release.
+The December 2, 2026 AWS deployment used the historical five-image release.
 Its evidence describes artifacts used in that run. The current workflow
 publishes the independently built Tempo image with the other five roles.
 
@@ -81,9 +81,11 @@ six-case lineage check or artifact verification fails.
 )
 ```
 
-Open `http://127.0.0.1:8080/OpsProof/`. Review the rendered copy, screenshot
-pixels, captions, source links, and teardown summary. Stop the server with
-Ctrl+C. The verifier prints `artifact_sha256` for the HTML, robots file, and
+Open `http://127.0.0.1:8080/OpsProof/` in a private browser window.
+The reviewer workspace opens directly to **Overview**. Check **Workloads**,
+**Reliability trials**, **Deployment evidence**, and **Reproduce**. Review
+the original screenshots, captions, source links, and teardown summary.
+Stop the server with Ctrl+C. The verifier prints `artifact_sha256` for the HTML, robots file, and
 seven accepted screenshots. Its output records that human approval is required.
 
 To publish, open **Approved Static Evidence Pages** on `main`, select the

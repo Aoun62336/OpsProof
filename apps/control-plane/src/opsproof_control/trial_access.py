@@ -1,4 +1,4 @@
-"""M6 web/coordinator database access must be nonowner and unable to forge proof."""
+"""Require a restricted database role for the trial API and coordinator."""
 
 from psycopg import Connection
 
@@ -14,4 +14,4 @@ def require_application_role(conn: Connection) -> None:
         FROM pg_roles r WHERE rolname=current_user
     """).fetchone()
     if not row or row["unsafe"]:
-        raise PermissionError("M6 requires a restricted nonowner database role")
+        raise PermissionError("Trial access requires a restricted nonowner database role")
