@@ -1,72 +1,91 @@
 # System architecture
 
-OpsProof demonstrates durable job processing, controlled reliability trials and
-operator-governed recovery with independent evidence. It is a bounded engineering
-demonstration with explicit local and temporary-cloud profiles.
+OpsProof lets operators verify what happened to individual jobs during a
+controlled experiment or recovery. The demo workload owns job execution. The
+control plane owns authentication, decisions, approvals, and verification.
+
+## Job processing
+
+```mermaid
+flowchart LR
+  C[Client] --> A[Demo API]
+  A --> P[(Demo PostgreSQL jobs and outbox)]
+  P --> D[Dispatcher]
+  D --> R[Redis Streams]
+  R --> W[Demo worker]
+  W --> P
+  A -. telemetry .-> O[OpenTelemetry and Prometheus]
+  D -. telemetry .-> O
+  W -. telemetry .-> O
+```
+
+The [demo API](../../apps/demo-workload/src/opsproof_demo/api.py) writes the
+job and its outbox entry in one PostgreSQL transaction. This preserves work if
+Redis is unavailable during submission. The
+[dispatcher](../../apps/demo-workload/src/opsproof_demo/dispatcher.py) publishes
+committed entries. Redis Streams can deliver an entry again after an interruption.
+The [worker](../../apps/demo-workload/src/opsproof_demo/worker.py) claims the
+job with a lease and fencing token. Completion checks the current token and
+the terminal state so an earlier lease holder cannot commit another durable
+completion. External side effects would need their own idempotency contract.
+
+## Operations and verification
 
 ```mermaid
 flowchart LR
   UI[Private operator console] --> API[Control API]
-  ALERT[Authenticated alerts] --> API
-  API --> CP[(Control PostgreSQL)]
-  CP --> OUT[Control outbox / dispatcher]
-  OUT --> CQ[Control Redis Streams]
-  CQ --> ACT[Restricted action worker]
-  CQ --> OBS[Independent evidence worker]
-  ACT --> DEMO[Demo API]
-  DEMO --> DB[(Demo PostgreSQL jobs / outbox)]
-  DB --> DISP[Demo dispatcher]
-  DISP --> Q[Demo Redis Streams]
-  Q --> WORK[Leased and fenced workers]
-  WORK --> DB
-  OBS --> DEMO
-  OBS --> TEL[Metrics / logs / traces]
-  subgraph Public AWS ingress
-    VISITOR[Public visitor] --> HTTP[API Gateway HTTP API]
-    HTTP --> ALB[Internal load balancer via VPC link]
-    ALB --> EDGE[Static ingress probe]
-  end
-  RUN[Explicit local trial executor] --> LEDGER[Durable trial ledger]
-  VERIFY[Separate local verifier] --> LEDGER
+  ALERT[Authenticated alert delivery] --> API
+  API --> DB[(Control PostgreSQL and outbox)]
+  DB --> DISPATCH[Control dispatcher]
+  DISPATCH --> REDIS[Control Redis Streams]
+  REDIS --> ACT[Restricted action worker]
+  REDIS --> VERIFY[Independent evidence worker]
+  ACT --> TARGET[Approved demo target]
+  VERIFY --> TARGET
+  VERIFY --> OBS[Metrics and durable job evidence]
+  VERIFY --> DB
 ```
 
-The demo API creates jobs and outbox entries in one transaction. Delivery is at
-least once: publishing or acknowledgment can be interrupted. Database leases,
-fencing and terminal-state checks prevent stale workers from authoring duplicate
-durable completion. Arbitrary external side effects are not claimed exactly once.
+The [control API](../../apps/control-plane/src/opsproof_control/api.py) records
+operations in its own database and queue. Operator sessions can be revoked,
+session tokens are stored as hashes, and authenticated browser mutations require
+CSRF protection. The control API has no Kubernetes mutation credential.
+Bounded action workers hold the permissions needed for their specific target.
+Advisory model output has no authority to approve or issue an action.
 
-The control API has no Kubernetes mutation credential. Separate action/evidence
-processes perform bounded roles. Recovery requires fresh eligible deterministic
-evidence and explicit approval. Model output never grants operation authority.
-Sessions are revocable, stored as hashes and protected by CSRF for mutations.
+| Record | Purpose |
+| --- | --- |
+| Job | One unit of demo work, tracked to a durable terminal outcome |
+| Experiment | A bounded set of target jobs and a recorded verification outcome |
+| Incident | A received alert occurrence with its own lifecycle and evidence |
+| Recovery | An expiring operator-approved action and independently checked postconditions |
+| Trial | A controlled local fault with a tested hypothesis and separate cleanup result |
 
-The trial coordinator records intent and expiry; it is not a general fault
-injector. Host-side execution requires explicit local scope, target ownership,
-resource headroom and cleanup agreement. Separate verification binds proof to
-dispatch/observer/target identities and exact jobs. Cleanup and fault-hypothesis
-results are distinct; executor assertions cannot prove either. The machine and
-database administrator remain trusted.
+The [trial ledger](../../apps/control-plane/src/opsproof_control/trial_store.py)
+stores intent, identities, and expiry. The local executor requires explicit
+acknowledgment, target ownership, and resource headroom. The
+[verifier](../../apps/control-plane/src/opsproof_control/trial_verification.py)
+checks observer and target identities, the exact jobs, and restoration. The
+executor's own assertion is insufficient. Machine and database administrators
+are trusted. See the [trial protocol](../operations/scenario-catalog.md) and
+[recovery procedure](../operations/investigation-and-recovery.md).
 
-Runtime investigation and the broader reliability benchmark have different
-schemas/scopes. An offline score does not qualify another adapter. Runtime AI
-remains disabled by operator choice. The NVIDIA adapter passed its frozen
-42-case development qualification. Enabling hosted AI requires a separate
-activation decision. Earlier failed evaluations are retained. See the
-[advisory decision](../engineering/advisory-evaluation.md).
+## Deployment boundaries
 
-Compose/local Kubernetes preserve the controlled demo and recovery profiles.
-Temporary EKS uses read-only observation, private operator access, TLS/authenticated
-queues, separate DB roles and managed control PostgreSQL. The isolated public
-edge cannot proxy the operator API. Each private AZ has its own NAT gateway.
-The temporary deployment used Single-AZ RDS for the control database. Demo
-state and some telemetry components run with one replica. The
-[AWS deployment evidence](../public/README.md#temporary-aws-deployment)
-records the observed behavior and teardown.
+- **Compose** can apply a timed hold to the demo worker and resume it after
+  explicit approval and fresh observations.
+- **Local Kubernetes** permits only the supported worker restoration from zero to
+  one in the recovery path. [Recovery RBAC](../../infra/k8s/recovery-rbac.yaml)
+  limits the deployment identity. Argo Rollouts handles the separate canary path.
+- **Temporary EKS** grants [workload observation](../../infra/k8s/cloud/observation-rbac.yaml)
+  to the private control plane. Queues use TLS and authentication, database
+  roles are separated, and the control database used Single-AZ RDS. The EKS
+  demo and parts of the telemetry stack use single replicas. The
+  [public edge](../../infra/terraform/public-edge/main.tf) routes through API
+  Gateway, a VPC link, and an internal load balancer to the static probe.
+  The operator console is reached privately.
 
-Source, locks and migrations belong in Git. Large tools/caches use user-local
-storage; active private output is ignored. Historical proof retains immutable
-bytes and explicit locators. Dated results apply to their recorded source.
-
-See [repository structure](../engineering/repository-structure.md),
-[local operation](../operations/local-runbook.md) and
-[cloud readiness](../cloud/readiness.md) for separate verification gates.
+See [monitoring and alerting](../operations/observability-verification.md)
+for signal flow and thresholds, [public evidence](../public/README.md) for
+measured results, and [cloud readiness](../cloud/readiness.md) for release gates.
+[Advisory AI](../engineering/advisory-evaluation.md) remains disabled at runtime.

@@ -1,8 +1,8 @@
 # Worker shutdown and restart
 
-The November 7, 2026 fix replaces the manual SIGINT workaround. Ordinary Docker
-Compose stop now sends SIGTERM to the worker processes and they exit successfully.
-The public APIs, database schema, approval rules, and job payloads are unchanged.
+Docker Compose sends SIGTERM to background processes during a normal stop.
+OpsProof handles that signal at defined checkpoints so workers can leave durable
+state consistent and resume unfinished work after restart.
 
 ## What happens internally
 
@@ -23,9 +23,8 @@ allowed to finish its bounded provider call rather than being blindly replayed.
 Recovery actuator execution retains its existing durable state and bounded replay
 rules. The evidence review thread is joined before connection pools close.
 
-The five Compose background services have a 30-second stop grace period. This is
-a cooperative shutdown allowance, not a guarantee against an indefinitely blocked
-external dependency or a hard machine failure. Existing lease/retry safeguards
+The five Compose background services have a 30-second stop grace period. This allows cooperative completion. A blocked dependency or machine failure
+can still require recovery through the lease and consumer group. Existing lease/retry safeguards
 remain relevant for crashes and forced kills.
 
 ## Safe full shutdown (Git Bash, project root)
@@ -89,5 +88,5 @@ five background processes. It restores workers and saves evidence in
 `.runtime/verification/compose/shutdown.json`. It does not perform the final full shutdown;
 use the sequence above afterward.
 
-Local validation results and remaining nonlocal scope are recorded in
-[local results](../public/README.md#local-results-and-screenshots).
+See the [local evidence](../public/README.md#local-results-and-screenshots) for
+the recorded eight-job shutdown drill.

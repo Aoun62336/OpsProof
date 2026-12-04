@@ -1,52 +1,47 @@
-# Cloud readiness
+# Cloud profile and deployment gates
 
-The December 2, 2026 temporary AWS deployment in Mumbai exercised two managed
-EKS node groups, Single-AZ PostgreSQL on RDS, private operator access, an
-isolated public ingress probe, and application telemetry. The teardown audit
-verified 59 recorded identities absent. See the
-[deployment result and screenshots](../public/README.md#temporary-aws-deployment).
+OpsProof's temporary EKS profile runs the workload, the private operator console,
+and the monitoring stack. Operators can inspect the supported worker and verify
+job completion. Recovery actions and runtime AI are disabled in this profile.
+The public HTTPS endpoint serves an isolated static ingress probe.
 
-The [owner deployment session](owner-deployment-session.md) covers account setup,
-regional and cost preflight, deployment, live acceptance, and teardown for a
-future run.
+The [December 2, 2026 deployment evidence](../public/README.md#temporary-aws-deployment)
+shows the exercise and its teardown. Its images, observed behavior, and resource
+audit belong to that run.
 
-## What is implemented
+## What the cloud configuration provides
 
-- Three guarded Terraform roots: state bootstrap, two-AZ private platform and
-  isolated read-only public edge; exact provider locks and native mock tests.
-- Resumable database credential/role bootstrap, granular grants, TLS verification,
-  authenticated TLS Redis and separate application/migration identities.
-- Read-only EKS observation, disabled recovery/model execution, and the existing
-  operational UI/palette preserved with backend-owned capabilities.
-- Scoped controller/GitOps permissions, five integrity-locked controller charts,
-  namespace network boundaries, secrets, storage and shared telemetry rendering.
-- Per-replica cloud metrics discovery, bounded API/worker scaling and explicit
-  capacity/request review. No cloud progressive-delivery claim is made.
-- Five-image release/SBOM/provenance workflows, pinned Actions, six curated
-  historical public cases with verified private lineage, and exact-ID teardown
-  auditing across 22 resource categories.
-- Runtime AI is disabled. The [advisory decision](../engineering/advisory-evaluation.md)
-  records the evidence contract and qualification limits.
+| Area | Cloud profile |
+| --- | --- |
+| Infrastructure | Separate Terraform state roots for the backend, private platform, and public edge. Paid resources default to disabled. |
+| Compute and networking | Two private managed EKS node groups in different Availability Zones, with one node and one NAT gateway per zone. The EKS API has private access and a public endpoint restricted to the reviewed operator IPv4 CIDR. |
+| Data | Single-AZ RDS PostgreSQL for control-plane state, separated application and migration roles, authenticated TLS for Redis, and encrypted gp3 persistent volumes where configured. |
+| Access | Loopback port-forwarding for the operator console, Grafana, and Argo CD. Pod Identity scopes controller access. The cloud observer can read the named demo worker. |
+| Monitoring and scaling | Shared telemetry configuration, per-replica API discovery, app-level HPA and KEDA definitions. The node groups have fixed capacity. |
+| Ingress | API Gateway routes GET requests to the static probe through a VPC Link and internal ALB. The operator API has no public route. |
 
-## Gates for a new deployment
+The deployment uses a Single-AZ database and some single-replica dependencies.
+The recorded worker observation stayed at one replica. The
+[scaling measurements](../public/README.md#local-results-and-screenshots) are
+from local Kubernetes. The local Rollouts/Gateway progressive-delivery profile
+has separate evidence.
 
-1. Review/merge the final branch, run hosted CI and approve/publish the exact
-   six-image release; verify its registry digests and attestations.
-2. Configure the named short-lived AWS profile, verify Mumbai service versions,
-   offerings/quotas, actual node capacity and fresh account-specific costs.
-3. Review and owner-apply saved bootstrap/platform/edge plans in order. Bootstrap
-   and verify runtime permissions, storage, networking and all intended paths.
-4. Capture real cloud screenshots/machine evidence, then complete ordered
-   teardown, exact-ID/discovery checks and later settled billing review.
+## Gates for a new AWS session
 
-Use live checks for the new deployment's networking, credentials, database,
-ingress, workload, and telemetry. Use the billing record to establish posted
-cost and credits. The previous worker observation stayed at one replica.
-[Scaling measurements](../public/README.md#local-results-and-screenshots)
-cover the local Kubernetes benchmark.
+1. Review [release trust](../engineering/release.md) for the six current image
+   roles. Use a complete manifest with verified registry digests and attestations
+   from one approved workflow run.
+2. Verify the account, deployment role, Mumbai region, exact service versions,
+   capacity, costs, and a teardown deadline. Use the
+   [identity and cost review](identity-and-cost.md) before any cloud write.
+3. Follow the [owner deployment runbook](owner-deployment-session.md). Review
+   each Terraform plan, verify the private runtime, and create the edge after
+   the internal ALB is healthy.
+4. Record [live acceptance and teardown](verification-and-teardown.md). Use
+   exact resource identities and current discovery for cleanup. Confirm settled
+   cost separately if reporting what the exercise cost.
 
-Start your session with [owner deployment steps](owner-deployment-session.md).
-Detailed procedures: [identity/cost](identity-and-cost.md),
-[Terraform](terraform-operations.md), [runtime](runtime-deployment.md),
-[release](release.md), [acceptance/teardown](verification-and-teardown.md),
-and [emulator rehearsal](emulator-rehearsal.md).
+The [Terraform procedures](terraform-operations.md) and
+[emulator rehearsal](emulator-rehearsal.md) cover offline checks. See the
+[container security guide](../engineering/container-security.md) for the open
+controller-review and Grafana distribution items.

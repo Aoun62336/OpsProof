@@ -1,10 +1,11 @@
 # Private Kubernetes runtime procedure
 
-This procedure is prepared for the final owner-run AWS window. It is not evidence
-that EKS was deployed. Start only after the platform saved plan is approved and
-applied, all release digests/attestations verified, and the resource budget fits.
-Commands below prepare local files unless they explicitly invoke AWS/Kubernetes.
-Run writes yourself against the reviewed account and dedicated kubeconfig.
+Start after the platform plan is applied, all six release images are verified,
+and the resource budget fits. Use the reviewed AWS role and dedicated EKS
+kubeconfig from the [deployment runbook](owner-deployment-session.md). Run the
+examples from the repository root in Git Bash. For every Kubernetes write,
+pass that kubeconfig and the `opsproof-cloud-temporary` context explicitly.
+Stop at the first unmet readiness or permission check.
 
 ## Cluster and controllers
 
@@ -20,11 +21,26 @@ process receives a Kubernetes token. Application namespaces enforce restricted
 Pod Security; telemetry/controller namespaces enforce baseline with restricted
 audit/warnings. Keep private port-forward bindings on `127.0.0.1`.
 
-```sh
-python -m scripts.cloud.install_controllers verify
-python -m scripts.cloud.render_controller_permissions --output .runtime/cloud/controller-permissions.json
-# Owner applies this namespaced permission manifest before installing Argo CD.
-python -m scripts.cloud.install_controllers install --execute --profile opsproof-cloud --expected-account ACTUAL_ACCOUNT_ID --kubeconfig ABSOLUTE_PRIVATE_KUBECONFIG
+On a fresh chart cache, the pinned downloader fetches the archives and compares
+them to the tracked lock. Stop on a digest mismatch.
+
+```bash
+uv run --project apps/control-plane --locked --with PyYAML==6.0.3 \
+  python -m scripts.cloud.install_controllers lock --execute
+uv run --project apps/control-plane --locked --with PyYAML==6.0.3 \
+  python -m scripts.cloud.install_controllers verify
+uv run --project apps/control-plane --locked python -m scripts.cloud.render_controller_permissions \
+  --output .runtime/cloud/controller-permissions.json
+```
+
+After applying the reviewed namespaced permissions and selecting the actual
+account and kubeconfig, the owner runs the guarded installer:
+
+```bash
+expected_account='REPLACE_WITH_APPROVED_ACCOUNT'
+uv run --project apps/control-plane --locked --with PyYAML==6.0.3 \
+  python -m scripts.cloud.install_controllers install --execute \
+  --profile opsproof-cloud --expected-account "$expected_account" --kubeconfig "$kubeconfig"
 ```
 
 Five exact chart archives and packaged dependencies are hash locked. Installation
@@ -38,11 +54,13 @@ cluster-wide application Secret access or push-secret capability. Its certificat
 controller has only a named webhook Secret permission in its own namespace;
 cluster-scoped permissions cover CRD/webhook discovery and specific updates.
 The ALB installer passes the verified EKS VPC ID explicitly, avoiding node
-metadata discovery as a startup dependency.
+metadata discovery as a startup dependency. Require deployed Helm releases and
+Ready controller workloads. Check recent warning events and webhook readiness
+before retrying an installer failure or creating dependent resources.
 The cluster registration Secret contains namespace metadata and in-cluster
 ServiceAccount authentication, not an exported bearer token.
 
-## Secrets and bootstrap
+## Bootstrap credentials and database roles
 
 Generate credentials at the actual short deployment window, not days in advance.
 Redis certificates last two days and are independently generated per namespace.
@@ -87,7 +105,7 @@ require its successful completion. The operation is transactional and retryable
 only for owned restricted roles. Keep master data confined to this Job/Secret.
 Do not run ordinary applications with the master user.
 
-## Telemetry, dependencies and applications
+## Render telemetry and network boundaries
 
 ```sh
 python -m scripts.cloud.render_observability --release-manifest .runtime/cloud/release-manifest.json --output .runtime/cloud/telemetry.json
@@ -117,6 +135,8 @@ subnet TCP/5432 egress; only its observer has API TCP/443 egress. Redis accepts
 only authenticated TLS and KEDA uses its matching password/CA. The edge has no
 application egress. Refresh exact API addresses after endpoint changes.
 
+## Sync workloads and verify least privilege
+
 Apply the reviewed Applications and sync manually in this order: `demo-deps`
 and `control-deps`, then `demo` and `control`, then `web` and `opsproof-edge`.
 Do not rely on waves alone to sequence independently synchronized Applications.
@@ -139,7 +159,7 @@ checks pass; keep pruning off. Thereafter Argo is the workload reconciler. Do no
 mix ongoing Helm CLI upgrades with Argo ownership. Controllers remain owned by
 the installer; namespace/RBAC/secret/telemetry bootstrap remains owner-managed.
 
-## Private UI and edge
+## Verify private access and hand off to the public edge
 
 Owner port-forwards `service/opsproof-web` in `opsproof-ui` to
 `127.0.0.1:8081:8080`. The cloud values allow exactly localhost/127.0.0.1 port

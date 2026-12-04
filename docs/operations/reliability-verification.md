@@ -1,23 +1,15 @@
 # Reliability verification runbook
 
-See [local measurements and screenshots](../public/README.md#local-results-and-screenshots) for executed results.
+Use these checks to validate database behavior, job completion, and controlled
+local faults. [Local evidence](../public/README.md#local-results-and-screenshots)
+contains the retained results.
 
 ## Toolchain and source checks
 
-Use Python 3.14, pinned uv and the repository's Node/npm toolchain. Chart checks use the pinned PyYAML tooling environment; Kubernetes checks require Helm/kubectl/k3d, and load checks require k6. Only live checks require a running local cluster and private configuration. Source and mocked infrastructure checks do not.
-
-Run these commands from the repository root in Windows Git Bash. Each source validator invocation creates a unique evidence directory.
-
-```bash
-uv sync --project apps/control-plane --locked
-uv sync --project apps/demo-workload --locked
-npm.cmd --prefix apps/web ci
-uv run --project apps/control-plane --locked python -m scripts.reliability.validate_source
-```
-
-The source validator runs Python lint/format/regressions, frontend lint/tests/build, 25 Helm profiles, k6 syntax, whitespace and the pinned source secret scanner. SQL tests require the separate real database validation below. In managed Windows sessions, an explicit writable `UV_CACHE_DIR` can be set for uv's cache.
-
-The final implementation was also verified from a fresh detached Git worktree. Both Python environments and npm dependencies were installed from their locks using cached packages. The saved import provenance points into that worktree. Its commands, outputs and source hashes are in the reproduction evidence.
+Use the [developer setup](../engineering/repository-structure.md) for the locked
+source gate. Run the commands below from the repository root in Git Bash. Live
+checks require a reviewed local Kubernetes environment and private config.
+Load and capacity checks also require k6.
 
 ## Real SQL and isolated browser validation
 
@@ -37,7 +29,7 @@ python -m scripts.reliability.start_local
 
 Startup uses the existing k3d cluster and explicit `.runtime/platform/kubeconfig.yaml` context `k3d-opsproof`. It checks the existing 5 GiB host RAM, 5 GiB Docker capacity and 15 GiB disk floors and preserves PVC identities. It refreshes the reviewed private API endpoint peers when required.
 
-Active trials require 2 GiB free host RAM and 15 GiB free disk, with the existing 1 GiB emergency stop. Live Kubernetes node identity, Ready status and at least 5 GiB node capacity establish the running cluster's capacity. The verified node exposes six CPUs and approximately 9.7 GiB memory. Active trials can use that API measurement when the desktop sandbox cannot open Docker's Windows pipe.
+Active trials require 2 GiB free host RAM and 15 GiB free disk, with the existing 1 GiB emergency stop. Live Kubernetes node identity, Ready status and at least 5 GiB node capacity establish the running cluster's capacity. Active trials can use that API measurement when the desktop sandbox cannot open Docker's Windows pipe.
 
 Historical deployment records bind actual source/image, role and Secret identities. Inspect a current deployment independently; do not use an old commit or migration as its expected identity. HTTP arming and AI remain disabled by default.
 
@@ -99,4 +91,4 @@ Deterministic synthetic diagnosis uses the versioned dataset. The NVIDIA adapter
 uv run --project apps/control-plane --locked python -m scripts.reliability.qualify --provider deterministic --output .runtime/reliability/acceptance/NEW_DETERMINISTIC_RESULT.json
 ```
 
-Earlier provider receipts remain private historical evidence. Preserve failed/unknown outcomes; use the current advisory decision for present qualification status.
+Keep failed and indeterminate outcomes with their original receipts.

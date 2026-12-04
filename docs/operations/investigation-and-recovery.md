@@ -1,99 +1,99 @@
 # Investigation and controlled recovery
 
-This guide describes current code. Dated local results are in
-[local reliability evidence](../public/README.md#local-results-and-screenshots). A past passing drill
-does not establish the state of a current deployment.
+Use this guide to trace an alert to its evidence and decide whether the bounded
+Compose resume action is eligible. [Local reliability evidence](../public/README.md#local-results-and-screenshots)
+shows the results of previous drills.
 
 ## Scope and responsibilities
 
 The authenticated API records investigations, proposals, expiring approvals and
 audit events. The evidence worker collects facts, runs deterministic diagnosis
-and independently verifies outcomes. The action worker alone receives the fixed
-demo resume credential. Model output cannot authorize an operation.
+and independently verifies outcomes. The action worker holds the fixed demo
+resume credential. Advisory model output has no operation authority.
 
-Compose supports bounded demo-worker holds/resume. The separate local Kubernetes
-runbook restores only the supported worker under explicit target/scaler/freshness
-guards. Temporary EKS allows observation; both recovery mechanisms remain off.
-See [local operation](local-runbook.md) and [cloud runtime](../cloud/runtime-deployment.md).
+Compose supports a bounded worker hold and resume. The
+[local Kubernetes runbook](local-runbook.md#restricted-recovery) covers restoring
+the supported worker from zero to one. The
+[temporary EKS profile](../cloud/runtime-deployment.md) supports workload
+observation with both recovery mechanisms disabled.
 
 ## Evidence and incident semantics
 
-Investigations collect readiness, durable queued/processing counts, authenticated
-hold state and Prometheus samples. Queue counts are jobs; hold TTL and evidence
-ages are seconds. At most eight unique linked experiment jobs are eligible.
-Scrape health and underlying sample timestamps must refer to the same unique
-targets. Every returned replica must be healthy with a sample age from zero to
-30 seconds. Empty, duplicate, changed, future-dated or stale target evidence
+Investigations collect readiness, durable queued and processing counts,
+authenticated hold state, and Prometheus samples. Counts are jobs. Hold TTL and
+evidence age are seconds. At most eight unique linked experiment jobs are eligible.
+
+Scrape health and sample timestamps must refer to the same unique targets.
+Every returned replica must be healthy with a sample age from zero to
+30 seconds. Missing, duplicate, changed, future-dated, or stale target evidence
 cannot establish freshness. Investigation evidence expires after 60 seconds.
 
-Alert delivery is authenticated. Per-fingerprint transaction locks serialize first
-and repeated delivery; batches acquire locks in fingerprint order. `started_at`
-identifies the current alert occurrence, while events preserve earlier transitions.
-Older occurrences cannot change the current state. A repeated firing cannot reopen
-the same resolved occurrence; a later start identifies a new occurrence. Repeated
-notifications do not duplicate transition events. Event `occurred_at` retains source occurrence/resolution time, while event
-`created_at` retains database receipt time. `last_seen_at` is receipt time
-and does not move backwards. Resolution uses `endsAt` when supplied, otherwise
-receipt time; a resolution ending before its start is ignored. Times require
-timezone information. Ignored stale deliveries do not refresh current evidence.
+Alert delivery is authenticated. Per-fingerprint transaction locks serialize
+updates, with batch locks acquired in fingerprint order. A later `started_at`
+identifies a new alert occurrence. Repeated notifications do not duplicate
+transitions or reopen the same resolved occurrence. The event's `occurred_at`
+records source occurrence or resolution time, and `created_at` records when the
+database received it. Resolution uses `endsAt` when present and receipt time
+otherwise. Times require a timezone. Resolutions before the occurrence start
+are ignored, and stale deliveries cannot advance the current evidence.
 
 ## Controlled recovery
 
-Recovery requires a firing supported incident, ready API, recent scrape, confirmed
-bounded worker hold, positive queued work, an eligible verifying queue-burst
-experiment and exact linked job IDs. Deterministic policy must permit the action.
-The operator proposes recovery and types `APPROVE DEMO WORKER RESUME`; approval
-expires after 120 seconds. The action worker rechecks eligibility before acting.
+The resume policy requires a firing supported incident, ready API, fresh scrape,
+confirmed bounded hold, positive queued work, and an eligible verifying
+Queue Burst experiment with exact linked job IDs. After deterministic policy
+allows the proposal, the operator enters `APPROVE DEMO WORKER RESUME` within
+120 seconds. The action worker rechecks the policy before acting.
 
-Actuator acknowledgement is not success. Independent verification checks hold
-removal, every linked completed job, experiment success and a post-action incident
-resolution. Missing/uncertain proof becomes indeterminate; known failure is failed.
-Never replay an uncertain operation automatically or edit terminal outcomes.
+Independent verification checks that the hold was removed, each linked job
+completed, the experiment succeeded, and the incident resolved after the action.
+Conclusive failure is recorded as failed. Uncertain proof is indeterminate.
+Keep terminal outcomes intact and investigate uncertainty before a new proposal.
 
 ## Compose procedure
 
-Run from the repository root with locked dependencies. Preparation preserves
-existing secrets; inspect the baseline before starting any service or fault drill.
+From the repository root in Git Bash, prepare storage and local recovery
+configuration. Preparation preserves existing credentials.
 
-```powershell
+```bash
 uv run --project apps/control-plane --locked python -m scripts.compose.prepare_observability --storage
 uv run --project apps/control-plane --locked python -m scripts.compose.prepare_recovery
 ```
 
-Use the demo base/integration/telemetry/recovery overlays and the control base/
-telemetry/recovery overlays together. Refer to their actual root Compose files;
-do not print resolved configuration containing credentials. Dependencies must be
-healthy before migrating applications. The current control migration head is
-`0008`; use `alembic upgrade head`, not an old pinned migration expectation.
+Use [the demo base](../../compose.yaml) with the
+[integration](../../compose.target-integration.yaml),
+[telemetry](../../compose.demo.telemetry.yaml), and
+[recovery](../../compose.demo.recovery.yaml) overlays. Use
+[the control base](../../compose.control.yaml) with its
+[telemetry](../../compose.control.telemetry.yaml) and
+[recovery](../../compose.control.recovery.yaml) overlays. These match the
+[shutdown procedure](worker-shutdown.md#safe-full-shutdown-git-bash-project-root).
+Check dependency health before running application migrations. Resolve the
+control schema with `alembic upgrade head`. Keep rendered credentials private.
 
-With the owned local environment running, verify the original experiment and
-authentication flow before deliberately pausing a worker:
+Verify the existing experiment, auth, and telemetry flow before pausing a worker.
 
-```powershell
+```bash
 uv run --project apps/control-plane --locked python -m scripts.compose.verify_control
 uv run --project apps/control-plane --locked python -m scripts.compose.verify_authentication
 uv run --project apps/control-plane --locked python -m scripts.compose.verify_observability
 ```
 
-For an explicitly approved hold drill, record UTC injection, firing receipt,
-investigation, approval, acknowledgement and verification times. Create the bounded
-hold, submit an eligible experiment, investigate its real alert and review the
-exact evidence before approval. Synthetic webhook injection is not real detection
-proof. Verify the result using its actual recovery UUID:
+During an explicitly approved hold drill, record when the hold, firing alert,
+investigation, approval, action, and verification occur. Submit an eligible
+experiment during the hold. Investigate its real alert and compare the exact
+job IDs before approving. Use the actual recovery UUID in the final check.
 
-```powershell
+```bash
 uv run --project apps/control-plane --locked python -m scripts.compose.verify_recovery --recovery-id ACTUAL_RECOVERY_UUID
 ```
 
-Afterward disable recovery/AI, verify restored state and stop only owned services.
-Preserve named volumes and historical failures. Do not run broad volume deletion.
+Verify restoration, disable demo recovery, keep runtime AI disabled and stop
+only owned services. Retain failed and indeterminate receipts with the original
+job IDs.
 
 ## Optional AI
 
-The default provider/model is the qualified NVIDIA adapter. AI stays disabled;
-neither this runbook nor preparation authorizes calls. The API's daily request cap
-is a request limit, not a monetary guarantee. Durable running claims and exclusive
-worker ownership prevent overlapping dispatch/reconciliation. Interrupted unknown
-requests are failed without automatic retries. See the
-[current qualification and limitations](../engineering/advisory-evaluation.md).
-Retired Gemini/Groq setup and reconstruction notes are historical, not prerequisites.
+[Advisory evaluation](../engineering/advisory-evaluation.md) records the supported
+contract and limits of the historical qualification. Recovery works with the
+deterministic path while runtime AI is disabled.

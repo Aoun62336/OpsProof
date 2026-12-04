@@ -1,5 +1,10 @@
 # Public evidence
 
+Start with the [AWS deployment](#temporary-aws-deployment) for a visual record
+of the temporary environment. The [local results](#local-results-and-screenshots)
+show recovery and scaling under a controlled load. Each result applies to the
+run and environment described with it.
+
 ## Temporary AWS deployment
 
 On December 2, 2026, OpsProof ran on EKS in Mumbai (`ap-south-1`) with two
@@ -37,14 +42,15 @@ found zero matching snapshots and retained automated backups. The audit covers
 the temporary deployment. Account-level IAM setup and settled billing are
 reviewed separately. See the [verification and teardown procedure](../cloud/verification-and-teardown.md).
 
-The cloud worker observation stayed at one replica. The performance results
-below come from controlled local Kubernetes runs.
+The cloud worker observation stayed at one replica. No cloud scaling comparison
+was measured in that deployment. The [deployment summary](aws-deployment.json)
+records the historical deployment and its teardown audit.
 
 ## Local results and screenshots
 
 The local Kubernetes benchmark ran three accepted trials per scaling mode against
-the same application revision and load script. A trial submitted 60 jobs configured for 2 seconds of
-work each, with 120 seconds of background HTTP load. The generator targeted
+the same application revision and load script. Each trial submitted 60 jobs with
+2 seconds of work per job and 120 seconds of background HTTP load. The generator targeted
 80 requests/s and served roughly 48-63 requests/s across accepted trials.
 The HPA scaled the API. KEDA scaled workers using Redis Streams lag and pending
 entries. The comparison takes the median of the three p95s in each mode.
@@ -98,12 +104,14 @@ matched by hash and 20 passing view and viewport checks.
 ## Curated scenario data
 
 `cases.json` contains one sanitized historical local trial for each of the six
-scenario classes. GitHub Pages publication requires separate approval.
+scenario classes. Use [the static preview](../engineering/release.md#static-publication)
+to browse the records with their evidence. GitHub Pages publication requires
+separate approval.
 It records actual independent receipt digests, tested source-tree hashes and
 uncommitted-source status. It makes no current-cloud or AI qualification claim.
 Private source bindings remain in ignored runtime storage; raw trial artifacts,
 keys, account information and live operator URLs are excluded.
 
 Before publication, rerun `scripts.cloud.verify_curated_evidence` with the
-private bindings. Follow the [Pages preview and review procedure](../cloud/release.md#static-publication)
+private bindings. Follow the [Pages preview and review procedure](../engineering/release.md#static-publication)
 to verify the full artifact and review the evidence before approving a deployment.
