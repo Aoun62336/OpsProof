@@ -10,7 +10,7 @@ A job processing workload handles the work. A separate control plane records
 what the operator observed and approved, then exposes what an independent
 verifier found.
 
-[Preview the reviewer workspace](docs/engineering/release.md#static-publication) &middot;
+[Open the reviewer workspace](https://aoun62336.github.io/OpsProof/) &middot;
 [Verified results](#verified-results) &middot; [Run locally](#getting-started)
 
 ## What OpsProof does
