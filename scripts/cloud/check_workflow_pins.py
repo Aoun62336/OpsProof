@@ -20,8 +20,16 @@ def scan(workflows: list[Path]) -> list[str]:
         content = workflow.read_text(encoding="utf-8")
         for match in REF.finditer(content):
             reference = match.group(1)
+            # Local reusable workflows resolve from the caller commit.
+            local = re.fullmatch(
+                r"\./\.github/workflows/([A-Za-z0-9_-]+\.yml)", reference
+            )
+            if local and (workflow.parent / local.group(1)).is_file():
+                continue
             if not PIN.fullmatch(reference):
-                issues.append(f"{workflow}: unpinned or unsupported reference {reference}")
+                issues.append(
+                    f"{workflow}: unpinned or unsupported reference {reference}"
+                )
     return issues
 
 
@@ -34,7 +42,7 @@ def main() -> int:
         print("FAIL:", issue)
     if issues:
         return 2
-    print("PASS: Every action dependency is SHA-pinned; verify upstream identity separately")
+    print("PASS: External action references are SHA-pinned and local workflows exist")
     return 0
 
 
