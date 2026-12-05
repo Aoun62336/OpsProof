@@ -1,17 +1,14 @@
 name: OpsProof Observability Validation
+
 on:
-  pull_request:
-    branches: [main]
-  push:
-    branches: [main]
+  workflow_call:
   schedule:
     - cron: '17 6 * * 1'
   workflow_dispatch:
+
 permissions:
   contents: read
-concurrency:
-  group: observability-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+
 jobs:
   configuration:
     name: Monitoring configuration and alert behavior
@@ -60,7 +57,7 @@ jobs:
         run: |
           docker build --pull --tag opsproof-tempo:verification observability/tempo
           docker build --pull --tag opsproof-grafana:verification observability/grafana
-          docker build --tag opsproof-telemetry-fixture:verification apps/demo-workload
+          docker build --target python-base --tag opsproof-telemetry-fixture:verification apps/demo-workload
           echo "TEMPO_IMAGE=$(docker image inspect opsproof-tempo:verification --format '{{.Id}}')" >> "$GITHUB_ENV"
           echo "GRAFANA_IMAGE=$(docker image inspect opsproof-grafana:verification --format '{{.Id}}')" >> "$GITHUB_ENV"
       - name: Validate pinned binaries, rendered profiles and alert rules

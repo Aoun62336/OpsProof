@@ -1,0 +1,135 @@
+name: OpsProof CI
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: opsproof-ci-${{ github.event.number }}
+  cancel-in-progress: true
+
+jobs:
+  scope:
+    name: Plan checks and scan PR commits
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      suites: ${{ steps.scope.outputs.suites }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Validate PR changes and workflow contracts
+        run: |
+          git diff --check HEAD^1 HEAD
+          python3 -m scripts.cloud.check_workflow_contracts
+          python3 -m scripts.cloud.check_workflow_pins .github/workflows/*.yml
+          python3 -m unittest scripts.platform.tests.test_ci_scope
+      - name: Scan PR commits for secrets
+        run: |
+          scanner="$(python3 -c 'from scripts.security_tools import binary; print(binary("gitleaks"))')"
+          "$scanner" git --log-opts='HEAD^1..HEAD --full-history -m' --redact=100 --no-banner .
+      - name: Select affected suites
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m scripts.platform.ci_scope
+
+  control:
+    name: ${{ fromJSON(needs.scope.outputs.suites).control.label }}
+    needs: scope
+    if: fromJSON(needs.scope.outputs.suites).control.run
+    uses: ./.github/workflows/control-plane.yml
+    with:
+      suite: quality
+
+  demo:
+    name: ${{ fromJSON(needs.scope.outputs.suites).demo.label }}
+    needs: scope
+    if: fromJSON(needs.scope.outputs.suites).demo.run
+    uses: ./.github/workflows/demo-workload.yml
+
+  integration:
+    name: ${{ fromJSON(needs.scope.outputs.suites).integration.label }}
+    needs: scope
+    if: fromJSON(needs.scope.outputs.suites).integration.run
+    uses: ./.github/workflows/control-plane.yml
+    with:
+      suite: integration
+
+  web:
+    name: ${{ fromJSON(needs.scope.outputs.suites).web.label }}
+    needs: scope
+    if: fromJSON(needs.scope.outputs.suites).web.run
+    uses: ./.github/workflows/web.yml
+
+  platform:
+    name: ${{ fromJSON(needs.scope.outputs.suites).platform.label }}
+    needs: scope
+    if: fromJSON(needs.scope.outputs.suites).platform.run
+    uses: ./.github/workflows/platform.yml
+
+  charts:
+    name: ${{ fromJSON(needs.scope.outputs.suites).charts.label }}
+    needs: scope
+    if: fromJSON(needs.scope.outputs.suites).charts.run
+    uses: ./.github/workflows/cloud.yml
+    with:
+      suite: charts
+
+  database:
+    name: ${{ fromJSON(needs.scope.outputs.suites).database.label }}
+    needs: scope
+    if: fromJSON(needs.scope.outputs.suites).database.run
+    uses: ./.github/workflows/cloud.yml
+    with:
+      suite: database
+
+  reliability:
+    name: ${{ fromJSON(needs.scope.outputs.suites).reliability.label }}
+    needs: scope
+    if: fromJSON(needs.scope.outputs.suites).reliability.run
+    uses: ./.github/workflows/reliability.yml
+
+  telemetry:
+    name: ${{ fromJSON(needs.scope.outputs.suites).telemetry.label }}
+    needs: scope
+    if: fromJSON(needs.scope.outputs.suites).telemetry.run
+    uses: ./.github/workflows/observability.yml
+
+  security:
+    name: ${{ fromJSON(needs.scope.outputs.suites).security.label }}
+    needs: scope
+    if: fromJSON(needs.scope.outputs.suites).security.run
+    uses: ./.github/workflows/security.yml
+
+  terraform_state_bootstrap:
+    name: ${{ fromJSON(needs.scope.outputs.suites).terraform_state_bootstrap.label }}
+    needs: scope
+    if: fromJSON(needs.scope.outputs.suites).terraform_state_bootstrap.run
+    uses: ./.github/workflows/cloud.yml
+    with:
+      suite: terraform
+      terraform_root: state-bootstrap
+
+  terraform_platform:
+    name: ${{ fromJSON(needs.scope.outputs.suites).terraform_platform.label }}
+    needs: scope
+    if: fromJSON(needs.scope.outputs.suites).terraform_platform.run
+    uses: ./.github/workflows/cloud.yml
+    with:
+      suite: terraform
+      terraform_root: platform
+
+  terraform_public_edge:
+    name: ${{ fromJSON(needs.scope.outputs.suites).terraform_public_edge.label }}
+    needs: scope
+    if: fromJSON(needs.scope.outputs.suites).terraform_public_edge.run
+    uses: ./.github/workflows/cloud.yml
+    with:
+      suite: terraform
+      terraform_root: public-edge

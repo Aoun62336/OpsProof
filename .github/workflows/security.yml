@@ -1,11 +1,14 @@
 name: Security Source Gate
+
 on:
-  pull_request:
-    branches: [main]
-  push:
-    branches: [main]
+  workflow_call:
+  schedule:
+    - cron: '41 6 * * 1'
+  workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   secrets:
     runs-on: ubuntu-24.04
@@ -16,6 +19,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Scan source and Git history with pinned Gitleaks
+        if: github.event_name != 'pull_request'
         shell: bash
         run: |
           set -euo pipefail

@@ -73,3 +73,13 @@ locations. Broad Git cleanup can remove local secrets, data, and unique results.
 
 Review [dependency updates](../../.github/dependabot.yml) with the affected
 tests and the corresponding deployment or release guide.
+
+## Pull request checks
+
+[OpsProof CI](../../.github/workflows/ci.yml) scans PR commits for secrets and
+selects checks from the files changed in the proposed merge. An unrelated
+follow-up can reuse a passing suite from that PR when its inputs match.
+A README-only PR runs the planning and secret scan job. Skipped suites
+appear in the check list and use no runner. Checks run before merge. The full telemetry and source security workflows also run on
+a schedule and can be started manually. Publication has separate approval
+workflows described in the [release guide](release.md).

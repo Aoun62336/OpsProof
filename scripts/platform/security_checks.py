@@ -1,5 +1,6 @@
 """Checksum-pinned secret scan and strict built-in Kubernetes schema validation."""
 
+import argparse
 import shutil
 import subprocess
 
@@ -9,9 +10,7 @@ from scripts.platform.preflight import ROOT
 from scripts.security_tools import binary
 
 
-def main():
-    output = ROOT / ".runtime/platform/acceptance"
-    output.mkdir(parents=True, exist_ok=True)
+def scan_secrets(output):
     # A fresh directory avoids stale copied files; never scan ignored credentials.
     import tempfile
 
@@ -46,6 +45,16 @@ def main():
             ],
             check=True,
         )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--schemas-only", action="store_true")
+    args = parser.parse_args()
+    output = ROOT / ".runtime/platform/acceptance"
+    output.mkdir(parents=True, exist_ok=True)
+    if not args.schemas_only:
+        scan_secrets(output)
     manifests = []
     for release, chart, flags in [
         ("demo-deps", "opsproof-dependencies", []),
@@ -100,7 +109,7 @@ def main():
     if checked.returncode:
         raise RuntimeError("Kubernetes schema validation failed; see schema-check.json")
     print(
-        "PASS: current nonignored source secret scan and",
+        "PASS: validated",
         len(manifests),
         "strict built-in resource schemas",
     )

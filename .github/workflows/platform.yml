@@ -1,11 +1,11 @@
 name: Platform Contracts
+
 on:
-  pull_request:
-    branches: [main]
-  push:
-    branches: [main]
+  workflow_call:
+
 permissions:
   contents: read
+
 jobs:
   source:
     runs-on: ubuntu-24.04
@@ -22,24 +22,17 @@ jobs:
       - name: Install Python
         run: uv python install 3.14
       - name: Install checksum-verified Helm
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          curl --fail --location --silent --show-error -O https://get.helm.sh/helm-v4.1.4-linux-amd64.tar.gz
-          curl --fail --location --silent --show-error -O https://get.helm.sh/helm-v4.1.4-linux-amd64.tar.gz.sha256sum
-          sha256sum --check helm-v4.1.4-linux-amd64.tar.gz.sha256sum
-          tar -xzf helm-v4.1.4-linux-amd64.tar.gz
-          mkdir -p "$RUNNER_TEMP/platform-bin"
-          cp linux-amd64/helm "$RUNNER_TEMP/platform-bin/helm"
-          echo "$RUNNER_TEMP/platform-bin" >> "$GITHUB_PATH"
+        run: bash scripts/platform/install_ci_helm.sh
       - name: Secret, resource and GitOps boundary contracts
-        run: uv run --project apps/control-plane --locked --with PyYAML==6.0.3 python -m pytest scripts/platform/tests -v
+        run: |
+          uv run --project apps/control-plane --locked --with PyYAML==6.0.3 python -m pytest scripts/platform/tests -v \
+            --ignore=scripts/platform/tests/test_ci_scope.py \
+            --ignore=scripts/platform/tests/test_observability_contracts.py \
+            --ignore=scripts/platform/tests/test_observability_watch.py \
+            --ignore=scripts/platform/tests/test_telemetry_security.py
       - name: Helm lint, renders and offline Pod security contracts
         run: uv run --project apps/control-plane --locked --with PyYAML==6.0.3 python -m scripts.platform.validate_charts
       - name: Pinned upstream Gateway chart schema and exposure contract
         run: uv run --project apps/control-plane --locked --with PyYAML==6.0.3 python -m scripts.platform.validate_gateway
-      - name: Whitespace validation
-        run: git diff --check
-      - name: Pinned secret scanner and strict Kubernetes schemas
-        run: uv run --project apps/control-plane --locked --with PyYAML==6.0.3 python -m scripts.platform.security_checks
+      - name: Strict Kubernetes schemas
+        run: uv run --project apps/control-plane --locked --with PyYAML==6.0.3 python -m scripts.platform.security_checks --schemas-only

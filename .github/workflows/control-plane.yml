@@ -1,22 +1,18 @@
 name: Control Plane Validation
 
 on:
-  pull_request:
-    branches:
-      - main
-  push:
-    branches:
-      - main
+  workflow_call:
+    inputs:
+      suite:
+        required: true
+        type: string
 
 permissions:
   contents: read
 
-concurrency:
-  group: control-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   quality:
+    if: inputs.suite == 'quality'
     name: Control Plane Quality
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -55,6 +51,7 @@ jobs:
             python -m pytest apps/control-plane/tests -v
 
   integration:
+    if: inputs.suite == 'integration'
     name: Control Plane Integration
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -128,6 +125,13 @@ jobs:
         run: |
           uv run --no-project --python 3.14 \
             python -m scripts.compose.verify_authentication
+
+      - name: Verify demo readiness and worker recovery
+        env:
+          COMPOSE_FILE: compose.yaml:compose.target-integration.yaml
+        run: |
+          uv run --no-project --python 3.14 python -m scripts.compose.verify_demo smoke
+          bash scripts/compose/verify_first_fault.sh
 
       - name: Show logs if validation failed
         if: failure()
